@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "skill-hub": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/mcp/server.mjs",
+        "--data-dir=${PLUGIN_DATA}"
+      ],
+      "env": {
+        "NODE_USE_ENV_PROXY": "0"
+      }
+    }
+  }
+}

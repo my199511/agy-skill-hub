@@ -1,0 +1,18 @@
+{
+  "name": "agy-skill-hub",
+  "displayName": "技能中心 (Skill Hub)",
+  "version": "1.0.0",
+  "description": "Visual Skill Hub for Google Antigravity: left-sidebar & side-pane dashboard for all installed vs. active skills, slash commands, bilingual Chinese/English guides, token estimates, and one-click chat actions.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "mengyuan",
+    "url": "https://github.com/my199511"
+  },
+  "homepage": "https://github.com/my199511/agy-skill-hub",
+  "repository": "https://github.com/my199511/agy-skill-hub",
+  "suggestedPrompts": [
+    "/skill-hub 打开技能中心查看已安装与当前可用的全部 Skill",
+    "/skill-hub 搜索并查看当前 `/` 斜杠菜单所有技能的中文导读与 Token 占用",
+    "列出我本机已安装但未启用或被同名覆盖的 Skill"
+  ]
+}
