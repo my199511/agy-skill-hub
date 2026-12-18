@@ -2,12 +2,24 @@
 
 # `agy-skill-hub` — Visual Skill Hub for Google Antigravity
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Antigravity MCP App](https://img.shields.io/badge/Antigravity-MCP%20App-6366f1)](https://github.com/my199511/agy-skill-hub)
+[![Release v1.0.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/tag/v1.0.0)
+[![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
+
 **A native, zero-injection visual Skill & `/` Slash Command hub for the Google Antigravity desktop client.**
 
 Built strictly on the official **MCP App** (`ui://`) specification with **zero Electron ASAR patching**, `agy-skill-hub` adds:
 - **A permanent left-sidebar entry** (`技能中心` / Skill Hub — adaptive master-detail layout)
 - **A right-hand auxiliary side pane view** (`aux_pane` — compact single-column list with slide-over detail drawer)
 - **A companion `/skill-hub` slash command** (launchable from any chat with optional search/filter arguments)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/preview-dark.png" />
+    <img src="./assets/preview-light.png" alt="AGY Skill Hub Preview" width="100%" />
+  </picture>
+</p>
 
 ---
 
@@ -47,31 +59,37 @@ Once you install several Antigravity plugins, your environment quickly accumulat
 
 `agy-skill-hub` ships a pre-built, self-contained single-file UI bundle (`ui/app.html` with zero external CDN requests). **No `npm install` is required**—only Node.js (v18+).
 
-### Option 1: Install Script (Recommended)
+### Option 1: One-Line Remote Install (No Git Clone Required)
 
 **macOS / Linux:**
 
 ```bash
-git clone https://github.com/my199511/agy-skill-hub.git
-cd agy-skill-hub
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/my199511/agy-skill-hub/main/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-git clone https://github.com/my199511/agy-skill-hub.git
-cd agy-skill-hub
-.\install.ps1
+irm https://raw.githubusercontent.com/my199511/agy-skill-hub/main/install.ps1 | iex
 ```
 
-### Option 2: Clone Directly Into Antigravity Plugins
+### Option 2: Git Clone Install
 
 ```bash
-git clone https://github.com/my199511/agy-skill-hub.git ~/.gemini/config/plugins/agy-skill-hub
+git clone https://github.com/my199511/agy-skill-hub.git
+cd agy-skill-hub
+./install.sh        # On Windows, run .\install.ps1
 ```
 
 > **Note**: If the new left-sidebar entry does not appear immediately after first install, refresh the Antigravity UI or restart the desktop app once. You can also invoke `/skill-hub` in chat immediately.
+
+---
+
+## Security & Data Transparency
+
+- **100% Local & Zero Telemetry**: Runs strictly as a local stdio MCP server with zero external network calls, analytics, or remote endpoints.
+- **Read-Only Discovery**: Reads `SKILL.md` and `plugin.json` manifests from `~/.gemini/config/plugins/`, `~/.gemini/config/skills/`, `~/.gemini/config/projects/*.json`, `~/.gemini/antigravity/builtin/`, `<workspace>/.agents/skills/`, and local loopback `LanguageServerService/GetAllPlugins`. Never modifies any `SKILL.md` or `~/.gemini/config/config.json`.
+- **Isolated State Storage**: User favorites, custom notes, and workspace selections are persisted solely in `${PLUGIN_DATA}/state.json`.
 
 ---
 
@@ -81,7 +99,7 @@ git clone https://github.com/my199511/agy-skill-hub.git ~/.gemini/config/plugins
 agy-skill-hub/
 ├── plugin.json             # Antigravity plugin manifest
 ├── mcp_config.json         # Stdio MCP server configuration
-├── assets/logo.svg         # Plugin icon
+├── assets/                 # Plugin icon and light/dark preview screenshots
 ├── skills/skill-hub/
 │   └── SKILL.md            # /skill-hub companion skill
 ├── mcp/
@@ -92,8 +110,8 @@ agy-skill-hub/
 ├── ui/app.html             # Pre-built self-contained MCP App HTML
 ├── scripts/build.mjs       # Single-file esbuild bundler
 ├── test/plugin.test.mjs    # Automated node:test suite
-├── install.sh              # macOS / Linux installer
-└── install.ps1             # Windows PowerShell installer
+├── install.sh              # macOS / Linux local & remote one-line installer
+└── install.ps1             # Windows PowerShell local & remote one-line installer
 ```
 
 ---

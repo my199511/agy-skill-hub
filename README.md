@@ -2,12 +2,24 @@
 
 # 技能中心 · `agy-skill-hub`
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Antigravity MCP App](https://img.shields.io/badge/Antigravity-MCP%20App-6366f1)](https://github.com/my199511/agy-skill-hub)
+[![Release v1.0.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/tag/v1.0.0)
+[![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
+
 **Google Antigravity 桌面客户端的原生可视化 Skill 与 `/` 斜杠菜单全景管理面板。**
 
 无需魔改客户端、**零 Electron ASAR 注入**，通过官方原生 **MCP App** 规范同时接入：
 - **左侧主导航栏常驻入口**（「技能中心」，全屏双栏大师视图）
 - **右侧辅助分栏面板**（「技能中心」，紧凑单列 + 抽屉视图）
 - **`/skill-hub` 伴生斜杠指令**（在任意对话中随时唤起并带筛选参数打开）
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/preview-dark.png" />
+    <img src="./assets/preview-light.png" alt="AGY Skill Hub Preview" width="100%" />
+  </picture>
+</p>
 
 ---
 
@@ -50,28 +62,26 @@
 
 本仓库已预构建自包含的单文件前端包（`ui/app.html`，零外部 CDN 依赖），**安装后无需执行 `npm install`**，仅依赖本机已有的 Node.js（v18+，Antigravity 环境已自带）。
 
-### 方式一：一键脚本安装（推荐）
+### 方式一：免克隆一行命令极速安装（推荐）
 
 **macOS / Linux：**
 
 ```bash
-git clone https://github.com/my199511/agy-skill-hub.git
-cd agy-skill-hub
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/my199511/agy-skill-hub/main/install.sh | bash
 ```
 
 **Windows (PowerShell)：**
 
 ```powershell
-git clone https://github.com/my199511/agy-skill-hub.git
-cd agy-skill-hub
-.\install.ps1
+irm https://raw.githubusercontent.com/my199511/agy-skill-hub/main/install.ps1 | iex
 ```
 
-### 方式二：直接克隆到插件目录
+### 方式二：Git 克隆安装
 
 ```bash
-git clone https://github.com/my199511/agy-skill-hub.git ~/.gemini/config/plugins/agy-skill-hub
+git clone https://github.com/my199511/agy-skill-hub.git
+cd agy-skill-hub
+./install.sh        # Windows 请运行 .\install.ps1
 ```
 
 > **提示**：首次安装后，如左侧导航栏尚未立即刷新出「**技能中心**」图标，可刷新客户端界面或重启一次 Antigravity 桌面端即可生效；在对话中直接输入 `/skill-hub` 也可立即打开。
@@ -89,13 +99,21 @@ git clone https://github.com/my199511/agy-skill-hub.git ~/.gemini/config/plugins
 
 ---
 
+## 安全与隐私透明说明
+
+- **100% 本地运行、零遥测**：插件运行在本地 stdio MCP 进程中，不发起任何外部网络请求、不包含任何统计上报或远端服务器。
+- **只读盘点、绝不改写系统配置**：仅从 `~/.gemini/config/plugins/`、`~/.gemini/config/skills/`、`~/.gemini/config/projects/*.json`、`~/.gemini/antigravity/builtin/`、`<workspace>/.agents/skills/` 以及本地回环 `LanguageServerService/GetAllPlugins` 只读读取元数据，绝不修改任何原 `SKILL.md` 或 `~/.gemini/config/config.json`。
+- **隔离持久化**：你的星标收藏、自定义中文备注与工作区偏好仅保存在插件专属数据目录 `${PLUGIN_DATA}/state.json` 中。
+
+---
+
 ## 目录结构
 
 ```text
 agy-skill-hub/
 ├── plugin.json             # Antigravity 插件清单
 ├── mcp_config.json         # MCP stdio 服务配置
-├── assets/logo.svg         # 插件图标
+├── assets/                 # 插件图标与深浅色预览图
 ├── skills/skill-hub/
 │   └── SKILL.md            # /skill-hub 伴生斜杠技能
 ├── mcp/
@@ -106,8 +124,8 @@ agy-skill-hub/
 ├── ui/app.html             # 预构建单文件自包含 MCP App HTML
 ├── scripts/build.mjs       # esbuild 单文件打包脚本
 ├── test/plugin.test.mjs    # node:test 自动化测试套件
-├── install.sh              # macOS / Linux 一键安装脚本
-└── install.ps1             # Windows PowerShell 一键安装脚本
+├── install.sh              # macOS / Linux 本地及远程一键安装脚本
+└── install.ps1             # Windows PowerShell 本地及远程一键安装脚本
 ```
 
 ---
@@ -128,16 +146,6 @@ node scripts/build.mjs
 # 同步到本地插件目录
 ./install.sh
 ```
-
----
-
-## 常见问题
-
-**Q：会修改或覆盖我原有的 `SKILL.md` 或 `config.json` 吗？**  
-A：**不会。** 所有技能文件均为只读扫描；你添加的中文备注、星标收藏与工作区列表保存在插件专属数据目录 `${PLUGIN_DATA}/state.json` 中，绝不修改原技能文件或 Antigravity 的 `config.json`。
-
-**Q：为什么左侧栏「以此 Skill 新建对话」有时会提示已复制指令？**  
-A：如果当前处于非连接 Language Server 的环境或受限沙箱，`ConversationService` 不可达时会自动优雅降级为复制 `/指令 + 提示词` 到剪贴板，你可以直接新建对话粘贴使用。
 
 ---
 

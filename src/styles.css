@@ -226,6 +226,7 @@ html, body {
   background: var(--sh-bg-2);
   border: 1px solid var(--sh-border);
   border-radius: var(--sh-radius);
+  color: var(--sh-text);
   padding: 8px 10px;
   cursor: pointer;
   text-align: left;
