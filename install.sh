@@ -14,7 +14,7 @@ copy_runtime_files() {
   echo "Installing agy-skill-hub (技能中心) to ${TARGET_DIR} ..."
   mkdir -p "${TARGET_DIR}"
 
-  rm -rf "${TARGET_DIR}/mcp" "${TARGET_DIR}/ui" "${TARGET_DIR}/assets" "${TARGET_DIR}/skills"
+  rm -rf "${TARGET_DIR}/mcp" "${TARGET_DIR}/sidecars" "${TARGET_DIR}/ui" "${TARGET_DIR}/assets" "${TARGET_DIR}/skills"
   cp "${src_dir}/plugin.json" "${TARGET_DIR}/plugin.json"
   cp "${src_dir}/mcp_config.json" "${TARGET_DIR}/mcp_config.json"
   cp "${src_dir}/LICENSE" "${TARGET_DIR}/LICENSE"
@@ -22,6 +22,7 @@ copy_runtime_files() {
   [ -f "${src_dir}/README_EN.md" ] && cp "${src_dir}/README_EN.md" "${TARGET_DIR}/README_EN.md" || true
 
   cp -R "${src_dir}/mcp" "${TARGET_DIR}/mcp"
+  [ -d "${src_dir}/sidecars" ] && cp -R "${src_dir}/sidecars" "${TARGET_DIR}/sidecars" || true
   cp -R "${src_dir}/ui" "${TARGET_DIR}/ui"
   cp -R "${src_dir}/assets" "${TARGET_DIR}/assets"
   cp -R "${src_dir}/skills" "${TARGET_DIR}/skills"

@@ -1,7 +1,7 @@
 {
   "name": "agy-skill-hub",
   "displayName": "技能中心 (Skill Hub)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Visual Skill Hub for Google Antigravity: left-sidebar & side-pane dashboard for all installed vs. active skills, slash commands, bilingual Chinese/English guides, token estimates, and one-click chat actions.",
   "logo": "assets/logo.svg",
   "author": {

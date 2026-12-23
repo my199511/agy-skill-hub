@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Antigravity MCP App](https://img.shields.io/badge/Antigravity-MCP%20App-6366f1)](https://github.com/my199511/agy-skill-hub)
-[![Release v1.0.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/tag/v1.0.0)
+[![Release v1.1.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/latest)
 [![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
 
 **A native, zero-injection visual Skill & `/` Slash Command hub for the Google Antigravity desktop client.**
@@ -87,8 +87,9 @@ cd agy-skill-hub
 
 ## Security & Data Transparency
 
-- **100% Local & Zero Telemetry**: Runs strictly as a local stdio MCP server with zero external network calls, analytics, or remote endpoints.
-- **Read-Only Discovery**: Reads `SKILL.md` and `plugin.json` manifests from `~/.gemini/config/plugins/`, `~/.gemini/config/skills/`, `~/.gemini/config/projects/*.json`, `~/.gemini/antigravity/builtin/`, `<workspace>/.agents/skills/`, and local loopback `LanguageServerService/GetAllPlugins`. Never modifies any `SKILL.md` or `~/.gemini/config/config.json`.
+- **100% Local & Zero Telemetry**: Runs strictly as a local stdio MCP server plus a loopback-only sidecar (`sidecars/ls_bridge/`, bound to `127.0.0.1` on an ephemeral port with a random Bearer token). Zero external network calls, analytics, or remote endpoints.
+- **No Credential Persistence**: `ls_bridge` writes only its loopback port and random bridge token to `${PLUGIN_DATA}/ls-bridge.json` (mode `0600`) and never stores or returns the Antigravity CSRF token.
+- **Read-Only Discovery**: Reads `SKILL.md` and `plugin.json` manifests from `~/.gemini/config/plugins/`, `~/.gemini/config/skills/`, `~/.gemini/config/projects/*.json`, `~/.gemini/antigravity/builtin/`, `<workspace>/.agents/skills/`, and local loopback `LanguageServerService/GetAllPlugins`. Never modifies any `SKILL.md` or `~/.gemini/config/config.json`. Calls `ConversationService/CreateConversation` only when you explicitly click "New Chat with Skill".
 - **Isolated State Storage**: User favorites, custom notes, and workspace selections are persisted solely in `${PLUGIN_DATA}/state.json`.
 
 ---
@@ -106,6 +107,8 @@ agy-skill-hub/
 │   ├── server.mjs          # Zero-dependency Node.js MCP server + state persistence
 │   ├── scanner.mjs         # Multi-scope skill, plugin, and project scanner
 │   └── catalog_zh.mjs      # Curated bilingual guides & category classifier
+├── sidecars/
+│   └── ls_bridge/          # Zero-dependency loopback bridge for live plugin status & New Chat in global view
 ├── src/                    # Frontend source (@modelcontextprotocol/ext-apps)
 ├── ui/app.html             # Pre-built self-contained MCP App HTML
 ├── scripts/build.mjs       # Single-file esbuild bundler
@@ -119,13 +122,14 @@ agy-skill-hub/
 ## Development & Testing
 
 ```bash
-# Run scanner & MCP JSON-RPC tests
-node --test test/plugin.test.mjs
+# Install devDependencies (runtime itself has zero dependencies)
+npm install
 
-# Rebuild single-file UI bundle (only needed if editing src/)
-mkdir -p /tmp/agy-skill-hub-build
-npm install --prefix /tmp/agy-skill-hub-build --no-save @modelcontextprotocol/ext-apps esbuild
-node scripts/build.mjs
+# Rebuild single-file UI bundle ui/app.html
+npm run build
+
+# Run scanner, sidecar bridge, and MCP JSON-RPC tests
+npm test
 
 # Sync changes to local Antigravity plugins folder
 ./install.sh

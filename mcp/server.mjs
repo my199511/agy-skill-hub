@@ -4,8 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import {
-  discoverCandidateWorkspaces,
-  getPaths,
+  expandTilde,
   readSkillDetail,
   scanSkillsInventory,
   startConversationWithSkill,
@@ -26,7 +25,7 @@ const APP_URI = 'ui://skill-hub/app.html';
 
 const SERVER_INFO = {
   name: 'skill-hub',
-  version: '1.0.0',
+  version: '1.1.0',
 };
 
 function parseDataDirArg() {
@@ -85,7 +84,7 @@ const TOOLS = [
         },
         filter: {
           type: 'string',
-          enum: ['all', 'slash', 'favorites', 'plugin', 'global', 'workspace', 'builtin', 'auto', 'inactive'],
+          enum: ['all', 'active', 'slash', 'favorites', 'plugin', 'global', 'workspace', 'builtin', 'auto', 'inactive'],
           description: 'Optional initial filter tab.',
         },
         workspace: {
@@ -177,6 +176,7 @@ const TOOLS = [
         command: { type: 'string' },
         userPrompt: { type: 'string' },
         workspace: { type: 'string' },
+        isAutoOnly: { type: 'boolean' },
       },
       required: ['command'],
       additionalProperties: false,
@@ -193,6 +193,7 @@ function stripPathsForPayload(inventory, state) {
   return {
     scannedAt: inventory.scannedAt,
     lsConnected: inventory.lsConnected,
+    bridgeConnected: Boolean(inventory.bridgeConnected),
     selectedWorkspace: inventory.selectedWorkspace,
     workspaces: inventory.workspaces,
     stats: inventory.stats,
@@ -227,6 +228,7 @@ async function handleToolCall(name, args = {}) {
       customNotes: state.customNotes,
       favorites: state.favorites,
       savedWorkspaces: state.savedWorkspaces,
+      dataDir: DATA_DIR,
     });
     const structuredContent = {
       ...stripPathsForPayload(inventory, state),
@@ -246,6 +248,7 @@ async function handleToolCall(name, args = {}) {
       customNotes: state.customNotes,
       favorites: state.favorites,
       savedWorkspaces: state.savedWorkspaces,
+      dataDir: DATA_DIR,
     });
     return {
       content: [{ type: 'text', text: 'Refreshed.' }],
@@ -260,6 +263,7 @@ async function handleToolCall(name, args = {}) {
       customNotes: state.customNotes,
       favorites: state.favorites,
       savedWorkspaces: state.savedWorkspaces,
+      dataDir: DATA_DIR,
     });
     if (!detail) {
       return {
@@ -296,7 +300,7 @@ async function handleToolCall(name, args = {}) {
 
     let workspaceError = null;
     if (typeof args.addWorkspace === 'string' && args.addWorkspace.trim()) {
-      const resolved = resolve(args.addWorkspace.trim());
+      const resolved = resolve(expandTilde(args.addWorkspace));
       if (existsSync(resolved) && statSync(resolved).isDirectory()) {
         if (!next.savedWorkspaces.includes(resolved)) {
           next.savedWorkspaces.push(resolved);
@@ -315,7 +319,7 @@ async function handleToolCall(name, args = {}) {
     }
 
     if (typeof args.selectedWorkspace === 'string') {
-      next.selectedWorkspace = args.selectedWorkspace.trim() ? resolve(args.selectedWorkspace.trim()) : '';
+      next.selectedWorkspace = args.selectedWorkspace.trim() ? resolve(expandTilde(args.selectedWorkspace)) : '';
     }
 
     if (args.uiLang === 'zh' || args.uiLang === 'en') {
@@ -328,6 +332,7 @@ async function handleToolCall(name, args = {}) {
       customNotes: next.customNotes,
       favorites: next.favorites,
       savedWorkspaces: next.savedWorkspaces,
+      dataDir: DATA_DIR,
     });
     const payload = {
       ...stripPathsForPayload(inventory, next),
@@ -345,6 +350,8 @@ async function handleToolCall(name, args = {}) {
       command: args.command,
       userPrompt: args.userPrompt,
       workspace: args.workspace || state.selectedWorkspace,
+      isAutoOnly: Boolean(args.isAutoOnly),
+      dataDir: DATA_DIR,
     });
     return {
       content: [{ type: 'text', text: res.created ? `Created ${res.conversationId}` : res.reason }],
@@ -420,6 +427,9 @@ async function handleRpc(msg) {
                 _meta: {
                   ui: {
                     prefersBorder: false,
+                    permissions: {
+                      clipboardWrite: {},
+                    },
                   },
                 },
               },
@@ -448,6 +458,9 @@ async function handleRpc(msg) {
                 _meta: {
                   ui: {
                     prefersBorder: false,
+                    permissions: {
+                      clipboardWrite: {},
+                    },
                   },
                 },
               },

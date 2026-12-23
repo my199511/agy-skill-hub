@@ -182,6 +182,11 @@ html, body {
   background: var(--sh-bg-3);
 }
 
+.sh-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .sh-btn-primary {
   background: var(--sh-accent);
   border-color: var(--sh-accent);
@@ -318,6 +323,9 @@ html, body {
   cursor: pointer;
   font-size: 13px;
   padding: 2px 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sh-pills {
@@ -587,6 +595,62 @@ html, body {
   border-color: rgba(217, 119, 6, 0.35);
 }
 
+.sh-banner-success {
+  background: var(--sh-green-soft);
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+.sh-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.sh-banner-meta {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--sh-text-2);
+}
+
+.sh-banner-dismiss {
+  border: none;
+  background: transparent;
+  color: var(--sh-text-2);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.sh-banner-dismiss:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--sh-text);
+}
+
+.sh-fallback-copy-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sh-fallback-copy-row .sh-input {
+  flex: 1;
+  font-family: var(--sh-mono);
+  font-size: 11.5px;
+}
+
+.sh-composer-hint {
+  font-size: 11px;
+  color: var(--sh-text-2);
+}
+
+.sh-composer-hint.is-warn {
+  color: var(--sh-amber);
+}
+
 .sh-detail-box {
   padding: 10px 12px;
   border-radius: 9px;
@@ -685,7 +749,7 @@ html, body {
   word-break: break-word;
 }
 
-.sh-md h1, .sh-md h2, .sh-md h3 {
+.sh-md h1, .sh-md h2, .sh-md h3, .sh-md h4, .sh-md h5, .sh-md h6 {
   margin: 14px 0 6px;
   line-height: 1.3;
 }
@@ -693,6 +757,13 @@ html, body {
 .sh-md h1 { font-size: 16px; }
 .sh-md h2 { font-size: 14.5px; border-bottom: 1px solid var(--sh-border-2); padding-bottom: 4px; }
 .sh-md h3 { font-size: 13.5px; }
+.sh-md h4, .sh-md h5, .sh-md h6 { font-size: 12.5px; color: var(--sh-text-2); }
+
+.sh-md hr {
+  border: none;
+  border-top: 1px solid var(--sh-border);
+  margin: 12px 0;
+}
 
 .sh-md p { margin: 6px 0; }
 .sh-md ul, .sh-md ol { padding-left: 20px; margin: 6px 0; }
