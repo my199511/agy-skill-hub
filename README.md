@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Antigravity MCP App](https://img.shields.io/badge/Antigravity-MCP%20App-6366f1)](https://github.com/my199511/agy-skill-hub)
-[![Release v1.0.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/tag/v1.0.0)
+[![Release v1.1.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/latest)
 [![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
 
 **Google Antigravity 桌面客户端的原生可视化 Skill 与 `/` 斜杠菜单全景管理面板。**
@@ -101,8 +101,9 @@ cd agy-skill-hub
 
 ## 安全与隐私透明说明
 
-- **100% 本地运行、零遥测**：插件运行在本地 stdio MCP 进程中，不发起任何外部网络请求、不包含任何统计上报或远端服务器。
-- **只读盘点、绝不改写系统配置**：仅从 `~/.gemini/config/plugins/`、`~/.gemini/config/skills/`、`~/.gemini/config/projects/*.json`、`~/.gemini/antigravity/builtin/`、`<workspace>/.agents/skills/` 以及本地回环 `LanguageServerService/GetAllPlugins` 只读读取元数据，绝不修改任何原 `SKILL.md` 或 `~/.gemini/config/config.json`。
+- **100% 本地运行、零遥测**：插件运行在本地 stdio MCP 进程与纯本地回环 Sidecar（`sidecars/ls_bridge/`，仅监听 `127.0.0.1` 随机端口并使用随机 Bearer Token 鉴权）中，不发起任何外部网络请求、不包含任何统计上报或远端服务器。
+- **凭证绝不落盘**：`ls_bridge` 仅在 `${PLUGIN_DATA}/ls-bridge.json`（权限 `0600`）中写入自身端口与随机回环 Token，绝不将 Antigravity CSRF Token 写入磁盘或暴露给前端 iframe。
+- **只读盘点、绝不改写系统配置**：仅从 `~/.gemini/config/plugins/`、`~/.gemini/config/skills/`、`~/.gemini/config/projects/*.json`、`~/.gemini/antigravity/builtin/`、`<workspace>/.agents/skills/` 以及本地回环 `LanguageServerService/GetAllPlugins` 只读读取元数据，绝不修改任何原 `SKILL.md` 或 `~/.gemini/config/config.json`。仅在你主动点击「以此 Skill 新建对话」时，才通过本地 `ConversationService/CreateConversation` 创建新会话。
 - **隔离持久化**：你的星标收藏、自定义中文备注与工作区偏好仅保存在插件专属数据目录 `${PLUGIN_DATA}/state.json` 中。
 
 ---
@@ -120,6 +121,8 @@ agy-skill-hub/
 │   ├── server.mjs          # 零依赖 Node.js MCP Server & 状态持久化
 │   ├── scanner.mjs         # 多作用域 Skill / 插件 / 项目工作区扫描与优先级计算
 │   └── catalog_zh.mjs      # 80+ 生态 Skill 中文导读词典与启发式分类器
+├── sidecars/
+│   └── ls_bridge/          # 零依赖本地回环桥接（为左侧全局视图提供实时插件状态与新建对话能力）
 ├── src/                    # 前端源码（@modelcontextprotocol/ext-apps）
 ├── ui/app.html             # 预构建单文件自包含 MCP App HTML
 ├── scripts/build.mjs       # esbuild 单文件打包脚本
@@ -135,13 +138,14 @@ agy-skill-hub/
 本插件运行时零第三方依赖；仅在重新修改 `src/` 并打包 `ui/app.html` 时需要 `esbuild` 与 `@modelcontextprotocol/ext-apps`：
 
 ```bash
-# 运行后端扫描器与 MCP JSON-RPC 自动化测试
-node --test test/plugin.test.mjs
+# 安装构建与测试开发依赖（运行时本身零依赖）
+npm install
 
-# 如需重新打包前端单文件（先在临时目录安装构建依赖）
-mkdir -p /tmp/agy-skill-hub-build
-npm install --prefix /tmp/agy-skill-hub-build --no-save @modelcontextprotocol/ext-apps esbuild
-node scripts/build.mjs
+# 重新打包前端单文件 ui/app.html
+npm run build
+
+# 运行扫描器、Sidecar 桥接与 MCP JSON-RPC 自动化测试
+npm test
 
 # 同步到本地插件目录
 ./install.sh

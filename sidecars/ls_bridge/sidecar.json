@@ -1,0 +1,11 @@
+{
+  "command": "node",
+  "args": ["bridge.mjs"],
+  "env": {
+    "NODE_USE_ENV_PROXY": "0"
+  },
+  "restart_policy": "always",
+  "display_name": "Skill Hub Bridge",
+  "description": "Local loopback bridge providing live plugin status and ConversationService launch for Skill Hub.",
+  "has_web_ui": false
+}

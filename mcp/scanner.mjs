@@ -13,10 +13,24 @@ if (typeof process !== 'undefined') {
   }
 }
 
+export function expandTilde(p) {
+  if (!p || typeof p !== 'string') return '';
+  const trimmed = p.trim();
+  if (trimmed === '~') return homedir();
+  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
+    return join(homedir(), trimmed.slice(2));
+  }
+  return trimmed;
+}
+
 export function getPaths(overrides = {}) {
   const home = overrides.home || homedir();
   const configDir = overrides.configDir || join(home, '.gemini', 'config');
-  const appDataDir = overrides.appDataDir || process.env.ANTIGRAVITY_APPDATA_DIR || join(home, '.gemini', 'antigravity');
+  const appDataDir =
+    overrides.appDataDir ||
+    process.env.ANTIGRAVITY_APP_DATA_DIR ||
+    process.env.ANTIGRAVITY_APPDATA_DIR ||
+    join(home, '.gemini', 'antigravity');
   const scratchDir = overrides.scratchDir || join(appDataDir, 'scratch');
   return { home, configDir, appDataDir, scratchDir };
 }
@@ -223,13 +237,109 @@ function lsPostJson(path, bodyObj, timeoutMs = 1300) {
   });
 }
 
-export async function fetchLsPlugins(workspaceUris = []) {
-  const data = await lsPostJson(
-    '/exa.language_server_pb.LanguageServerService/GetAllPlugins',
+function isProcessAlive(pid) {
+  const num = Number(pid);
+  if (!Number.isInteger(num) || num <= 0) return false;
+  try {
+    process.kill(num, 0);
+    return true;
+  } catch (err) {
+    return err?.code === 'EPERM';
+  }
+}
+
+export function readBridgeConfig(dataDir) {
+  if (!dataDir || typeof dataDir !== 'string') return null;
+  const bridgeFile = join(dataDir, 'ls-bridge.json');
+  const cfg = safeReadJson(bridgeFile);
+  if (!cfg || !Number.isInteger(cfg.port) || cfg.port <= 0 || typeof cfg.token !== 'string' || !cfg.token) {
+    return null;
+  }
+  if (!isProcessAlive(cfg.pid)) {
+    return null;
+  }
+  return {
+    port: cfg.port,
+    token: cfg.token,
+    lsConfigured: Boolean(cfg.lsConfigured),
+  };
+}
+
+function bridgeRequest(dataDir, path, method = 'POST', bodyObj = null, timeoutMs = 2000) {
+  const bridge = readBridgeConfig(dataDir);
+  if (!bridge) return Promise.resolve(null);
+  const payload = bodyObj !== null && method !== 'GET' ? JSON.stringify(bodyObj) : '';
+
+  return new Promise((resolvePromise) => {
+    let settled = false;
+    const done = (val) => {
+      if (!settled) {
+        settled = true;
+        resolvePromise(val);
+      }
+    };
+
+    const headers = {
+      Authorization: `Bearer ${bridge.token}`,
+    };
+    if (method !== 'GET') {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
+
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: bridge.port,
+        path,
+        method,
+        headers,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            done(null);
+            return;
+          }
+          try {
+            done(JSON.parse(Buffer.concat(chunks).toString('utf-8')));
+          } catch {
+            done(null);
+          }
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy();
+      done(null);
+    });
+    req.on('error', () => done(null));
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+export async function fetchLsPlugins(workspaceUris = [], options = {}) {
+  if (process.env.ANTIGRAVITY_LS_ADDRESS && process.env.ANTIGRAVITY_CSRF_TOKEN) {
+    const data = await lsPostJson(
+      '/exa.language_server_pb.LanguageServerService/GetAllPlugins',
+      workspaceUris.length ? { workspaceUris } : {},
+      1500
+    );
+    if (Array.isArray(data?.plugins)) return data.plugins;
+  }
+  const bridgeData = await bridgeRequest(
+    options.dataDir,
+    '/plugins',
+    'POST',
     workspaceUris.length ? { workspaceUris } : {},
-    1500
+    1800
   );
-  return Array.isArray(data?.plugins) ? data.plugins : null;
+  return Array.isArray(bridgeData?.plugins) ? bridgeData.plugins : null;
 }
 
 function readConfigEnabledMap(configDir) {
@@ -408,16 +518,15 @@ function listSubfiles(skillDir) {
 
 export async function scanSkillsInventory(options = {}) {
   const paths = getPaths(options.paths);
-  const selectedWorkspace =
-    typeof options.workspace === 'string' && options.workspace.trim() && existsSync(options.workspace.trim())
-      ? resolve(options.workspace.trim())
-      : '';
+  const expandedWorkspace =
+    typeof options.workspace === 'string' && options.workspace.trim() ? expandTilde(options.workspace) : '';
+  const selectedWorkspace = expandedWorkspace && existsSync(expandedWorkspace) ? resolve(expandedWorkspace) : '';
   const workspaceDirs = selectedWorkspace ? [selectedWorkspace] : [];
   const workspaceUris = workspaceDirs.map(pathToUri);
   const customNotes = options.customNotes || {};
   const favorites = new Set(Array.isArray(options.favorites) ? options.favorites : []);
 
-  const lsPlugins = options.skipLs ? null : await fetchLsPlugins(workspaceUris);
+  const lsPlugins = options.skipLs ? null : await fetchLsPlugins(workspaceUris, { dataDir: options.dataDir });
   const plugins = discoverPlugins(paths, workspaceDirs, lsPlugins);
 
   // Build ordered scan sources matching Antigravity precedence (highest -> lowest)
@@ -665,6 +774,7 @@ export async function scanSkillsInventory(options = {}) {
   return {
     scannedAt: new Date().toISOString(),
     lsConnected: Array.isArray(lsPlugins),
+    bridgeConnected: Boolean(options.dataDir && readBridgeConfig(options.dataDir)?.lsConfigured),
     selectedWorkspace,
     workspaces,
     stats,
@@ -714,40 +824,87 @@ export async function readSkillDetail(id, options = {}) {
   };
 }
 
-export async function startConversationWithSkill({ command, userPrompt, workspace }) {
-  const cleanCmd = (command || '').replace(/^\/+/, '').trim();
-  const promptText = userPrompt && userPrompt.trim() ? `/${cleanCmd} ${userPrompt.trim()}` : `/${cleanCmd}`;
-  const body = {
-    prompt: [{ text: promptText }],
-  };
+export async function startConversationWithSkill({ command, userPrompt, workspace, isAutoOnly = false, dataDir }) {
+  const cleanCmd = String(command || '').replace(/^\/+/, '').trim();
+  const trimmedPrompt = typeof userPrompt === 'string' ? userPrompt.trim() : '';
+  const promptText = isAutoOnly
+    ? trimmedPrompt
+      ? `请使用 ${cleanCmd} 技能：${trimmedPrompt}`
+      : `请使用 ${cleanCmd} 技能协助我完成任务`
+    : trimmedPrompt
+      ? `/${cleanCmd} ${trimmedPrompt}`
+      : `/${cleanCmd}`;
+  const label = isAutoOnly ? cleanCmd : `/${cleanCmd}`;
+  const title = trimmedPrompt ? `${label} · ${trimmedPrompt.slice(0, 36)}` : `${label} · Skill Hub`;
 
   let matchedProjectId = null;
   if (workspace && typeof workspace === 'string' && workspace.trim()) {
-    const resolvedWs = resolve(workspace.trim());
+    const resolvedWs = resolve(expandTilde(workspace));
     const candidates = discoverCandidateWorkspaces(getPaths(), []);
     const match = candidates.find((c) => c.path === resolvedWs && c.projectId);
-    if (match) matchedProjectId = match.projectId;
+    if (match && match.projectId !== 'outside-of-project') matchedProjectId = match.projectId;
   }
 
-  if (matchedProjectId) {
-    body.projectId = matchedProjectId;
-  } else if (process.env.ANTIGRAVITY_PROJECT_ID) {
-    body.projectId = process.env.ANTIGRAVITY_PROJECT_ID;
-  }
+  const projectId =
+    matchedProjectId ||
+    (process.env.ANTIGRAVITY_PROJECT_ID && process.env.ANTIGRAVITY_PROJECT_ID !== 'outside-of-project'
+      ? process.env.ANTIGRAVITY_PROJECT_ID
+      : undefined);
 
-  const res = await lsPostJson('/product.v1.ConversationService/CreateConversation', body, 2500);
-  const convId = res?.id || res?.conversation?.id;
-  if (convId) {
-    return {
-      created: true,
-      conversationId: convId,
-      promptText,
+  if (process.env.ANTIGRAVITY_LS_ADDRESS && process.env.ANTIGRAVITY_CSRF_TOKEN) {
+    const body = {
+      prompt: [{ text: promptText }],
+      tags: ['skill-hub'],
+      title,
+      ...(projectId ? { projectId } : {}),
     };
+    const res = await lsPostJson('/product.v1.ConversationService/CreateConversation', body, 3500);
+    const convId = res?.id || res?.conversation?.id;
+    if (convId) {
+      return {
+        created: true,
+        conversationId: convId,
+        promptText,
+        title,
+      };
+    }
   }
+
+  const bridgeCfg = dataDir ? readBridgeConfig(dataDir) : null;
+  if (bridgeCfg) {
+    const bridgeRes = await bridgeRequest(
+      dataDir,
+      '/create-conversation',
+      'POST',
+      { promptText, title, projectId },
+      4500
+    );
+    if (bridgeRes?.created && bridgeRes?.conversationId) {
+      return {
+        created: true,
+        conversationId: bridgeRes.conversationId,
+        promptText,
+        title: bridgeRes.title || title,
+      };
+    }
+    if (bridgeRes && bridgeRes.reason) {
+      return {
+        created: false,
+        fallbackCopy: true,
+        bridgeAvailable: true,
+        promptText,
+        title,
+        reason: bridgeRes.reason,
+      };
+    }
+  }
+
   return {
     created: false,
     fallbackCopy: true,
+    bridgeAvailable: Boolean(bridgeCfg),
     promptText,
-    reason: 'Language Server ConversationService unavailable in current environment',
+    title,
+    reason: 'Language Server bridge unavailable in current environment',
   };
 }

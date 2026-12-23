@@ -9,10 +9,13 @@ function Copy-PluginRuntime {
     Write-Host "Installing agy-skill-hub to $TargetDir ..."
     New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 
-    foreach ($sub in @("mcp", "ui", "assets", "skills")) {
+    foreach ($sub in @("mcp", "sidecars", "ui", "assets", "skills")) {
         $dest = Join-Path $TargetDir $sub
         if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
-        Copy-Item -Recurse -Force (Join-Path $SourceRoot $sub) $dest
+        $src = Join-Path $SourceRoot $sub
+        if (Test-Path $src) {
+            Copy-Item -Recurse -Force $src $dest
+        }
     }
 
     foreach ($file in @("plugin.json", "mcp_config.json", "LICENSE", "README.md", "README_EN.md")) {
