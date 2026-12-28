@@ -2,6 +2,7 @@
 set -euo pipefail
 
 REPO_SLUG="my199511/agy-skill-hub"
+REF="${AGY_SKILL_HUB_REF:-main}"
 TARGET_DIR="${HOME}/.gemini/config/plugins/agy-skill-hub"
 
 SCRIPT_DIR=""
@@ -9,9 +10,29 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
 
+read_manifest_version() {
+  local file="$1"
+  if [ -f "${file}" ]; then
+    sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "${file}" | head -n 1
+  fi
+}
+
 copy_runtime_files() {
   local src_dir="$1"
-  echo "Installing agy-skill-hub (技能中心) to ${TARGET_DIR} ..."
+  local prev_ver new_ver
+  prev_ver="$(read_manifest_version "${TARGET_DIR}/plugin.json" || true)"
+  new_ver="$(read_manifest_version "${src_dir}/plugin.json" || true)"
+
+  if [ -n "${prev_ver}" ] && [ -n "${new_ver}" ]; then
+    if [ "${prev_ver}" = "${new_ver}" ]; then
+      echo "Reinstalling agy-skill-hub (技能中心) v${new_ver} to ${TARGET_DIR} ..."
+    else
+      echo "Updating agy-skill-hub (技能中心) v${prev_ver} -> v${new_ver} in ${TARGET_DIR} ..."
+    fi
+  else
+    echo "Installing agy-skill-hub (技能中心)${new_ver:+ v${new_ver}} to ${TARGET_DIR} ..."
+  fi
+
   mkdir -p "${TARGET_DIR}"
 
   rm -rf "${TARGET_DIR}/mcp" "${TARGET_DIR}/sidecars" "${TARGET_DIR}/ui" "${TARGET_DIR}/assets" "${TARGET_DIR}/skills"
@@ -28,13 +49,17 @@ copy_runtime_files() {
   cp -R "${src_dir}/skills" "${TARGET_DIR}/skills"
 }
 
-if [ -n "${SCRIPT_DIR}" ] && [ -f "${SCRIPT_DIR}/plugin.json" ]; then
+if [ -n "${SCRIPT_DIR}" ] && [ -f "${SCRIPT_DIR}/plugin.json" ] && [ -z "${AGY_SKILL_HUB_REF:-}" ]; then
   copy_runtime_files "${SCRIPT_DIR}"
 else
   TMP_DIR="$(mktemp -d)"
   trap 'rm -rf "${TMP_DIR}"' EXIT
-  ARCHIVE_URL="https://github.com/${REPO_SLUG}/archive/refs/heads/main.tar.gz"
-  echo "Downloading ${REPO_SLUG} from GitHub..."
+  if [[ "${REF}" == v* ]]; then
+    ARCHIVE_URL="https://github.com/${REPO_SLUG}/archive/refs/tags/${REF}.tar.gz"
+  else
+    ARCHIVE_URL="https://github.com/${REPO_SLUG}/archive/refs/heads/${REF}.tar.gz"
+  fi
+  echo "Downloading ${REPO_SLUG} (${REF}) from GitHub..."
   curl -fsSL "${ARCHIVE_URL}" -o "${TMP_DIR}/agy-skill-hub.tar.gz"
   tar -xzf "${TMP_DIR}/agy-skill-hub.tar.gz" -C "${TMP_DIR}"
   SRC_ROOT="$(find "${TMP_DIR}" -maxdepth 2 -name "plugin.json" -print -quit | xargs dirname)"

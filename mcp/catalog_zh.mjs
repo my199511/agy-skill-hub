@@ -3,6 +3,27 @@
  * built-in slash commands, plus smart fallback generation for third-party skills.
  */
 
+export const CATEGORY_META = {
+  planning: { zh: '规划与协作', en: 'Planning & Collab' },
+  coding: { zh: '代码与架构', en: 'Code & Architecture' },
+  ui_context: { zh: '界面与上下文', en: 'UI & Context' },
+  system: { zh: '系统与定制', en: 'System & Customization' },
+  automation: { zh: '办公与自动化', en: 'Automation & Productivity' },
+  devtools: { zh: '浏览器与调试', en: 'Browser & DevTools' },
+  firebase: { zh: 'Firebase 云开发', en: 'Firebase Cloud' },
+  gemini: { zh: 'Gemini 与多模态', en: 'Gemini & Multimodal' },
+  invideo: { zh: 'InVideo 视频工作流', en: 'InVideo Video' },
+  custom: { zh: '自定义扩展', en: 'Custom Extensions' },
+};
+
+const ZH_TO_CATEGORY_KEY = Object.fromEntries(
+  Object.entries(CATEGORY_META).map(([key, meta]) => [meta.zh, key])
+);
+
+export function getCategoryKey(zhCategory) {
+  return ZH_TO_CATEGORY_KEY[zhCategory] || 'custom';
+}
+
 export const BUILTIN_SLASH_COMMANDS = [
   {
     name: 'goal',
@@ -355,6 +376,10 @@ export const SKILL_ZH_CATALOG = {
     zhSummary: '使用最新版 google-genai SDK 开发文本、多模态理解、语音克隆、图像/视频生成等应用。',
     category: 'Gemini 与多模态',
   },
+  'gemini-embeddings-rag': {
+    zhSummary: '基于 Gemini Embeddings 与 File Search 构建检索增强生成（RAG）、向量检索与引用溯源。',
+    category: 'Gemini 与多模态',
+  },
   'gemini-live-api-dev': {
     zhSummary: '基于 Gemini Live API 构建低延迟双向音视频流式交互、实时转录与同声传译应用。',
     category: 'Gemini 与多模态',
@@ -366,6 +391,116 @@ export const SKILL_ZH_CATALOG = {
   'genie-4-live-world': {
     zhSummary: '接入 Genie 4 实时交互世界模型，实现 16:9 24fps 实时交互视频流与动作控制模拟。',
     category: 'Gemini 与多模态',
+  },
+
+  // Chrome DevTools plugin
+  'chrome-devtools': {
+    zhSummary: '通过 Chrome DevTools MCP 调试网页、自动化浏览器交互、分析性能与抓包排查网络请求。',
+    category: '浏览器与调试',
+  },
+  'a11y-debugging': {
+    zhSummary: '使用 Chrome DevTools MCP 审计与修复网页无障碍访问（ARIA、键盘导航、对比度与语义 HTML）。',
+    category: '浏览器与调试',
+  },
+  'cookie-debugging': {
+    zhSummary: '检查并排查 Cookie、会话鉴权（401/403）、SameSite/Partitioned 警告与隐私合规问题。',
+    category: '浏览器与调试',
+  },
+  'debug-optimize-lcp': {
+    zhSummary: '使用 Chrome DevTools 诊断并优化网页最大内容绘制（LCP）与 Core Web Vitals 加载性能。',
+    category: '浏览器与调试',
+  },
+  'inspect-in-devtools': {
+    zhSummary: '直连 Chrome DevTools 界面进行交互式 UI/UX 审查、查看当前选中元素与响应页面评论线程。',
+    category: '浏览器与调试',
+  },
+  'memory-leak-debugging': {
+    zhSummary: '借助 Chrome DevTools 堆快照采集与对比，定位并解决前端或 Node.js 内存泄漏与 OOM 问题。',
+    category: '浏览器与调试',
+  },
+  troubleshooting: {
+    zhSummary: '排查 Chrome DevTools MCP 连接失败、页面目标不可达或服务初始化异常等问题。',
+    category: '浏览器与调试',
+  },
+
+  // Superpowers engineering workflow plugin
+  brainstorming: {
+    zhSummary: '在动手写代码前先展开结构化头脑风暴，澄清用户真实意图、边界约束与设计方案。',
+    category: '规划与协作',
+  },
+  'diagnosing-superpowers': {
+    zhSummary: '自检与排查 Superpowers 插件技能加载状态、触发链路及工作流环境问题。',
+    category: '系统与定制',
+  },
+  'dispatching-parallel-agents': {
+    zhSummary: '将相互独立的多项排查或研发子任务并行派发给多个子代理协同推进。',
+    category: '规划与协作',
+  },
+  'executing-plans': {
+    zhSummary: '按既定实施计划分批执行编码与验证任务，并在关键检查点汇报对齐进度。',
+    category: '规划与协作',
+  },
+  'finishing-a-development-branch': {
+    zhSummary: '在开发分支测试通过后引导完成收尾决策（合并主干、提 PR、保留或清理分支）。',
+    category: '代码与架构',
+  },
+  'receiving-code-review': {
+    zhSummary: '以技术事实为依据理性评估并落实 Code Review 意见，避免盲目附和或遗漏验证。',
+    category: '代码与架构',
+  },
+  'requesting-code-review': {
+    zhSummary: '在完成关键功能或合并前主动发起结构化代码审查，核对规范与需求偏差。',
+    category: '代码与架构',
+  },
+  'subagent-driven-development': {
+    zhSummary: '在当前会话内按实施计划逐项派发独立子代理完成编码与双阶段复核。',
+    category: '规划与协作',
+  },
+  'systematic-debugging': {
+    zhSummary: '面对 Bug、测试失败或异常行为时坚持先定位根因再修复的四阶段系统化调试法。',
+    category: '代码与架构',
+  },
+  'test-driven-development': {
+    zhSummary: '在编写任何业务代码前先写失败测试（红-绿-重构），保证变更可验证且无回退。',
+    category: '代码与架构',
+  },
+  'using-git-worktrees': {
+    zhSummary: '使用隔离的 Git Worktree 工作目录推进新特性研发，避免污染主工作区。',
+    category: '代码与架构',
+  },
+  'using-superpowers': {
+    zhSummary: 'Superpowers 技能总控入口，规范在每轮任务开始前如何检索并遵循已安装技能流程。',
+    category: '系统与定制',
+  },
+  'verification-before-completion': {
+    zhSummary: '在宣称完成、修复或提交之前强制运行真实校验命令并核对输出证据。',
+    category: '代码与架构',
+  },
+  'writing-plans': {
+    zhSummary: '将多步骤需求细化为可直接按步执行的详细技术实施计划与验证清单。',
+    category: '规划与协作',
+  },
+  'writing-skills': {
+    zhSummary: '编写、迭代并用实战场景验证新的 SKILL.md 技能规范文档。',
+    category: '系统与定制',
+  },
+
+  // Popular official & community ecosystem skills
+  'context7-mcp': {
+    zhSummary: '通过 Context7 MCP 实时查询第三方框架与库的最新官方文档和精准代码示例。',
+    category: '代码与架构',
+  },
+  github: {
+    zhSummary: '通过官方 gh CLI 管理 GitHub PR、Issue、Actions CI 日志、Release 与仓库检索。',
+    category: '代码与架构',
+  },
+  memory: {
+    zhSummary: '跨会话检索、沉淀与维护长期记忆与项目背景知识。',
+    category: '界面与上下文',
+  },
+  'agent-reach': {
+    zhSummary: '只读读取多平台公开内容（小红书、B站、X/Twitter、Reddit、YouTube 字幕、GitHub、雪球等）。',
+    category: '办公与自动化',
   },
 
   // InVideo plugin
@@ -428,19 +563,29 @@ function inferCategory(name, description, scope) {
   if (hay.includes('invideo')) {
     return 'InVideo 视频工作流';
   }
-  if (hay.includes('context') || hay.includes('ui') || hay.includes('theme') || hay.includes('beautify') || hay.includes('sidecar') || hay.includes('usage')) {
+  if (
+    hay.includes('devtools') ||
+    hay.includes('a11y') ||
+    hay.includes('cookie') ||
+    hay.includes('lcp') ||
+    hay.includes('memory-leak') ||
+    hay.includes('chrome')
+  ) {
+    return '浏览器与调试';
+  }
+  if (hay.includes('context') || hay.includes('ui') || hay.includes('theme') || hay.includes('beautify') || hay.includes('sidecar') || hay.includes('usage') || hay.includes('memory')) {
     return '界面与上下文';
   }
-  if (hay.includes('review') || hay.includes('tdd') || hay.includes('bug') || hay.includes('code') || hay.includes('pr') || hay.includes('github') || hay.includes('domain') || hay.includes('prototype')) {
+  if (hay.includes('review') || hay.includes('tdd') || hay.includes('bug') || hay.includes('code') || hay.includes('pr') || hay.includes('github') || hay.includes('domain') || hay.includes('prototype') || hay.includes('worktree') || hay.includes('debug')) {
     return '代码与架构';
   }
-  if (hay.includes('plan') || hay.includes('swarm') || hay.includes('grill') || hay.includes('research') || hay.includes('workflow') || hay.includes('triage') || hay.includes('spec')) {
+  if (hay.includes('plan') || hay.includes('swarm') || hay.includes('grill') || hay.includes('research') || hay.includes('workflow') || hay.includes('triage') || hay.includes('spec') || hay.includes('brainstorm') || hay.includes('subagent')) {
     return '规划与协作';
   }
-  if (hay.includes('plugin') || hay.includes('skill') || hay.includes('mcp') || hay.includes('migrat') || hay.includes('custom') || hay.includes('conversation')) {
+  if (hay.includes('plugin') || hay.includes('skill') || hay.includes('mcp') || hay.includes('migrat') || hay.includes('custom') || hay.includes('conversation') || hay.includes('superpower')) {
     return '系统与定制';
   }
-  if (hay.includes('mail') || hay.includes('schedule') || hay.includes('automat') || hay.includes('document') || hay.includes('browser') || hay.includes('colab')) {
+  if (hay.includes('mail') || hay.includes('schedule') || hay.includes('automat') || hay.includes('document') || hay.includes('browser') || hay.includes('colab') || hay.includes('reach')) {
     return '办公与自动化';
   }
   return '自定义扩展';
@@ -468,6 +613,7 @@ export function resolveZhMetadata(name, description, scope, customNotes = {}) {
   const customNote = typeof customNotes?.[name] === 'string' ? customNotes[name].trim() : '';
   const preset = SKILL_ZH_CATALOG[name];
   const category = preset?.category || inferCategory(name, description, scope);
+  const categoryKey = getCategoryKey(category);
   const baseZhSummary = preset?.zhSummary || buildFallbackZhSummary(name, description, scope);
   const zhSummary = customNote || baseZhSummary;
   const isNativeZh = CJK_RE.test(description || '');
@@ -476,6 +622,7 @@ export function resolveZhMetadata(name, description, scope, customNotes = {}) {
     defaultZhSummary: baseZhSummary,
     hasCustomNote: Boolean(customNote),
     category,
+    categoryKey,
     isNativeZh,
   };
 }

@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Antigravity MCP App](https://img.shields.io/badge/Antigravity-MCP%20App-6366f1)](https://github.com/my199511/agy-skill-hub)
-[![Release v1.1.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/latest)
+[![Release v1.2.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/latest)
 [![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
 
 **A native, zero-injection visual Skill & `/` Slash Command hub for the Google Antigravity desktop client.**
@@ -42,12 +42,14 @@ Once you install several Antigravity plugins, your environment quickly accumulat
   - **Active Now**: Currently enabled & winning precedence
   - **`/` Menu Visible**: Exact count of unique `/` commands you can invoke manually (plus separate count for background auto-only skills)
   - **Disabled / Shadowed**: Highlights skills inside disabled plugins and lower-precedence duplicates (with the overriding source path)
-- **Bilingual Chinese/English Guides + Personal Notes**
-  - Ships curated 1-sentence Chinese summaries & category tags for 80+ Antigravity, Firebase, Gemini API, InVideo, and community skills alongside the full original `/` description and rendered `SKILL.md`
-  - Add custom notes and star favorites (`★`), persisted in `${PLUGIN_DATA}/state.json`
-- **Token Breakdown & Workspace Switcher**
-  - Displays estimated always-on index tokens vs. on-demand body tokens per skill
-  - Auto-discovers registered Antigravity projects (`~/.gemini/config/projects/*.json`) and lets you add any local repo path to inspect project `.agents/skills` overrides
+- **Bilingual Chinese/English Guides + Bundled Subfile Preview**
+  - Ships curated 1-sentence Chinese summaries & category tags for **110+** Antigravity, Firebase, Gemini API, InVideo, Chrome DevTools, Superpowers, and community skills alongside the full original `/` description and rendered `SKILL.md` (with code-block copy buttons)
+  - Click any bundled subfile (`scripts/`, `references/`, `docs/`, etc.) to preview its text content inline or open it in the side pane
+  - Full ZH / EN UI localization (categories, scopes, groups, and controls), custom personal notes, and starred pins (`★`) persisted atomically in `${PLUGIN_DATA}/state.json`
+- **Token Sorting, Plugin Overview & Full Discovery Parity**
+  - CJK-aware token estimation for always-on index tokens vs. on-demand body tokens, with one-click sorting by Index Tokens ↓ or Total Tokens ↓
+  - Clickable plugin overview drawer (per-plugin skill count & token footprint), clickable category badges, live LS/bridge status indicator, and `↑`/`↓`/`/`/`Esc` keyboard navigation
+  - Discovers `.agents/skills`, `~/.gemini/config/skills`, `~/.gemini/skills`, `~/.agents/skills`, and declarative `skills.json` / `plugins.json` (`entries`, `inherits`, `include_only`, `exclude`)
 - **Context-Aware Chat Actions**
   - Always available: Copy `/command`, Star/Pin, Edit custom note
   - In **Side Pane (`aux_pane`)**: Attach to current chat (`updateModelContext`), Send prompt directly (`sendMessage`), or Open `SKILL.md` in an auxiliary file tab (`toggle-aux-pane`)

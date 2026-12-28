@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BUILTIN_SLASH_COMMANDS, resolveZhMetadata } from './catalog_zh.mjs';
+import { BUILTIN_SLASH_COMMANDS, getCategoryKey, resolveZhMetadata } from './catalog_zh.mjs';
 
 if (typeof process !== 'undefined') {
   try {
@@ -25,14 +25,18 @@ export function expandTilde(p) {
 
 export function getPaths(overrides = {}) {
   const home = overrides.home || homedir();
-  const configDir = overrides.configDir || join(home, '.gemini', 'config');
+  const geminiDir =
+    overrides.geminiDir ||
+    (!overrides.home && process.env.ANTIGRAVITY_GEMINI_DIR) ||
+    join(home, '.gemini');
+  const configRelDir = !overrides.home && !overrides.configDir ? process.env.ANTIGRAVITY_CONFIG_REL_DIR : '';
+  const configDir = overrides.configDir || join(geminiDir, configRelDir || 'config');
   const appDataDir =
     overrides.appDataDir ||
-    process.env.ANTIGRAVITY_APP_DATA_DIR ||
-    process.env.ANTIGRAVITY_APPDATA_DIR ||
-    join(home, '.gemini', 'antigravity');
+    (!overrides.home && (process.env.ANTIGRAVITY_APP_DATA_DIR || process.env.ANTIGRAVITY_APPDATA_DIR)) ||
+    join(geminiDir, 'antigravity');
   const scratchDir = overrides.scratchDir || join(appDataDir, 'scratch');
-  return { home, configDir, appDataDir, scratchDir };
+  return { home, geminiDir, configDir, appDataDir, scratchDir };
 }
 
 function safeReaddirWithTypes(dir) {
@@ -94,22 +98,43 @@ export function estTextTokens(text) {
   if (!text || typeof text !== 'string') return 0;
   const len = text.length;
   if (len === 0) return 0;
-  const sample = len > 2000 ? text.slice(0, 2000) : text;
+  const sampleLen = Math.min(len, 4000);
+  let cjk = 0;
   let punct = 0;
-  for (let i = 0; i < sample.length; i++) {
-    const c = sample.charCodeAt(i);
-    if (c === 123 || c === 125 || c === 91 || c === 93 || c === 58 || c === 34 || c === 60 || c === 62 || c === 92) {
+  for (let i = 0; i < sampleLen; i++) {
+    const c = text.charCodeAt(i);
+    if (
+      (c >= 0x2e80 && c <= 0x9fff) ||
+      (c >= 0xf900 && c <= 0xfaff) ||
+      (c >= 0xff00 && c <= 0xffef)
+    ) {
+      cjk++;
+    } else if (c === 123 || c === 125 || c === 91 || c === 93 || c === 58 || c === 34 || c === 60 || c === 62 || c === 92) {
       punct++;
     }
   }
-  const density = punct / sample.length;
-  const charsPerToken = density > 0.08 ? 3.45 : 3.85;
-  return Math.max(1, Math.ceil(len / charsPerToken));
+  const scale = len / sampleLen;
+  const estCjk = cjk * scale;
+  const estOther = (sampleLen - cjk) * scale;
+  const otherSample = sampleLen - cjk;
+  const punctDensity = otherSample > 0 ? punct / otherSample : 0;
+  const otherCharsPerToken = punctDensity > 0.08 ? 3.45 : 3.85;
+  return Math.max(1, Math.ceil(estCjk / 1.45 + estOther / otherCharsPerToken));
+}
+
+function unquoteYamlScalar(raw) {
+  const val = raw.trim();
+  if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+    return val.slice(1, -1);
+  }
+  return val;
 }
 
 export function parseYamlFrontmatter(text) {
-  if (!text || !text.startsWith('---')) return { meta: {}, body: text || '' };
-  const normalized = text.replace(/\r\n/g, '\n');
+  if (!text || typeof text !== 'string') return { meta: {}, body: '' };
+  const stripped = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  if (!stripped.startsWith('---')) return { meta: {}, body: stripped };
+  const normalized = stripped.replace(/\r\n/g, '\n');
   const endIdx = normalized.indexOf('\n---', 3);
   if (endIdx < 0) return { meta: {}, body: normalized };
   const rawMeta = normalized.slice(3, endIdx).trim();
@@ -119,6 +144,7 @@ export function parseYamlFrontmatter(text) {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (!line.trim() || /^\s*#/.test(line)) continue;
     const topMatch = /^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(line);
     if (!topMatch) continue;
     const key = topMatch[1];
@@ -132,27 +158,41 @@ export function parseYamlFrontmatter(text) {
       }
       val = val.startsWith('|') ? parts.join('\n') : parts.join(' ');
       meta[key] = val;
+    } else if (val.startsWith('[') && val.endsWith(']')) {
+      const inner = val.slice(1, -1).trim();
+      meta[key] = inner
+        ? inner
+            .split(',')
+            .map((item) => unquoteYamlScalar(item))
+            .filter(Boolean)
+        : [];
     } else if (val === '') {
-      // Nested object (like metadata:) or multiline scalar
+      // Nested object (like metadata:), block list (- item), or multiline scalar
       const nested = {};
+      const listItems = [];
       const scalarParts = [];
       let isNestedMap = false;
-      while (i + 1 < lines.length && /^\s+/.test(lines[i + 1])) {
+      let isList = false;
+      while (i + 1 < lines.length && (/^\s+/.test(lines[i + 1]) || /^\s*-\s+/.test(lines[i + 1]))) {
+        const nextLine = lines[i + 1];
+        if (!/^\s/.test(nextLine) && !/^-\s+/.test(nextLine)) break;
         i++;
-        const sub = lines[i];
-        const subMatch = /^\s+([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(sub);
+        if (!nextLine.trim() || /^\s*#/.test(nextLine)) continue;
+        const listMatch = /^\s*-\s+(.+)$/.exec(nextLine);
+        if (listMatch && !isNestedMap) {
+          isList = true;
+          listItems.push(unquoteYamlScalar(listMatch[1]));
+          continue;
+        }
+        const subMatch = /^\s+([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(nextLine);
         if (subMatch) {
           isNestedMap = true;
-          let subVal = subMatch[2].trim();
-          if ((subVal.startsWith('"') && subVal.endsWith('"')) || (subVal.startsWith("'") && subVal.endsWith("'"))) {
-            subVal = subVal.slice(1, -1);
-          }
-          nested[subMatch[1]] = subVal;
-        } else if (sub.trim()) {
-          scalarParts.push(sub.trim());
+          nested[subMatch[1]] = unquoteYamlScalar(subMatch[2]);
+        } else if (nextLine.trim()) {
+          scalarParts.push(nextLine.trim());
         }
       }
-      meta[key] = isNestedMap ? nested : scalarParts.join(' ');
+      meta[key] = isList ? listItems : isNestedMap ? nested : scalarParts.join(' ');
     } else {
       if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
         val = val.slice(1, -1);
@@ -355,6 +395,131 @@ function readConfigEnabledMap(configDir) {
   return map;
 }
 
+function resolveManifestPath(rawPath, manifestParentDir, rootDir) {
+  if (!rawPath || typeof rawPath !== 'string') return null;
+  const trimmed = rawPath.trim();
+  if (!trimmed) return null;
+  if (trimmed === '~' || trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
+    return resolve(expandTilde(trimmed));
+  }
+  if (isAbsolute(trimmed)) return resolve(trimmed);
+  const byParent = resolve(manifestParentDir, trimmed);
+  if (existsSync(byParent)) return byParent;
+  if (rootDir) {
+    const byRoot = resolve(rootDir, trimmed);
+    if (existsSync(byRoot)) return byRoot;
+  }
+  return byParent;
+}
+
+function normalizeFilterList(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
+}
+
+function matchPathFilter(itemName, fullDirPath, entryDir, patterns, isInherit = false) {
+  const normFull = fullDirPath.replace(/\\/g, '/');
+  const normRel = relative(entryDir, fullDirPath).replace(/\\/g, '/');
+  for (const raw of patterns) {
+    const pat = raw.replace(/\\/g, '/');
+    if (!pat.includes('/')) {
+      if (itemName === pat) return true;
+      continue;
+    }
+    if (isInherit) {
+      if (normFull.endsWith(pat)) return true;
+    } else {
+      if (pat.startsWith('/') || pat.includes('..')) continue;
+      if (normRel === pat) return true;
+    }
+  }
+  return false;
+}
+
+function matchExcludeFilter(itemName, fullDirPath, patterns) {
+  const normFull = fullDirPath.replace(/\\/g, '/');
+  for (const raw of patterns) {
+    const pat = raw.replace(/\\/g, '/');
+    if (!pat.includes('/')) {
+      if (itemName === pat) return true;
+    } else if (normFull.endsWith(pat)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function loadDeclaredManifest(manifestPath, baseDir, rootDir, visited = new Set()) {
+  if (!manifestPath || !existsSync(manifestPath)) return [];
+  const realManifest = safeRealpath(manifestPath);
+  if (visited.has(realManifest)) return [];
+  visited.add(realManifest);
+
+  const json = safeReadJson(realManifest);
+  if (!json || typeof json !== 'object') return [];
+
+  const results = [];
+  const inherits = Array.isArray(json.inherits) ? json.inherits : [];
+  for (const inh of inherits) {
+    if (!inh || typeof inh.path !== 'string') continue;
+    const childManifest = resolveManifestPath(inh.path, baseDir, rootDir);
+    if (!childManifest) continue;
+    const childBase = dirname(childManifest);
+    const childEntries = loadDeclaredManifest(childManifest, childBase, rootDir, visited);
+    const inhInclude = normalizeFilterList(inh.include_only);
+    const inhExclude = normalizeFilterList(inh.exclude);
+    for (const ce of childEntries) {
+      results.push({
+        ...ce,
+        inheritFilters: [
+          ...ce.inheritFilters,
+          ...(inhInclude.length || inhExclude.length
+            ? [{ includeOnly: inhInclude, exclude: inhExclude }]
+            : []),
+        ],
+      });
+    }
+  }
+
+  const entries = Array.isArray(json.entries) ? json.entries : [];
+  for (const entry of entries) {
+    if (!entry || typeof entry.path !== 'string') continue;
+    const dir = resolveManifestPath(entry.path, baseDir, rootDir);
+    if (!dir || !existsSync(dir)) continue;
+    results.push({
+      dir,
+      includeOnly: normalizeFilterList(entry.include_only),
+      exclude: normalizeFilterList(entry.exclude),
+      inheritFilters: [],
+      manifestPath: realManifest,
+    });
+  }
+  return results;
+}
+
+function passesDeclaredFilters(itemName, fullDirPath, declared) {
+  if (!declared) return true;
+  if (declared.includeOnly?.length) {
+    if (!matchPathFilter(itemName, fullDirPath, declared.dir, declared.includeOnly, false)) {
+      return false;
+    }
+  }
+  if (declared.exclude?.length) {
+    if (matchExcludeFilter(itemName, fullDirPath, declared.exclude)) {
+      return false;
+    }
+  }
+  for (const f of declared.inheritFilters || []) {
+    if (f.includeOnly?.length && !matchPathFilter(itemName, fullDirPath, declared.dir, f.includeOnly, true)) {
+      return false;
+    }
+    if (f.exclude?.length && matchExcludeFilter(itemName, fullDirPath, f.exclude)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function discoverPlugins(paths, workspaceDirs, lsPlugins) {
   const lsByPath = new Map();
   const lsByDir = new Map();
@@ -371,13 +536,37 @@ function discoverPlugins(paths, workspaceDirs, lsPlugins) {
 
   const enabledOverride = lsPlugins ? new Map() : readConfigEnabledMap(paths.configDir);
 
+  const declaredWsPlugins = workspaceDirs.flatMap((w) =>
+    ['.agents', '.agent', '_agents', '_agent'].flatMap((dot) =>
+      loadDeclaredManifest(join(w, dot, 'plugins.json'), w, w).map((d) => ({
+        dir: d.dir,
+        scopeType: 'workspace_plugin',
+        isBuiltin: false,
+        declared: d,
+      }))
+    )
+  );
+
+  const declaredGlobalPlugins = loadDeclaredManifest(
+    join(paths.configDir, 'plugins.json'),
+    paths.configDir,
+    paths.configDir
+  ).map((d) => ({
+    dir: d.dir,
+    scopeType: 'global_plugin',
+    isBuiltin: false,
+    declared: d,
+  }));
+
   const roots = [
     ...workspaceDirs.flatMap((w) => [
       { dir: join(w, '.agents', 'plugins'), scopeType: 'workspace_plugin', isBuiltin: false },
       { dir: join(w, '.agent', 'plugins'), scopeType: 'workspace_plugin', isBuiltin: false },
     ]),
+    ...declaredWsPlugins,
     { dir: join(paths.configDir, 'plugins'), scopeType: 'global_plugin', isBuiltin: false },
     { dir: join(paths.appDataDir, 'builtin', 'plugins'), scopeType: 'builtin_plugin', isBuiltin: true },
+    ...declaredGlobalPlugins,
   ];
 
   const plugins = [];
@@ -387,6 +576,7 @@ function discoverPlugins(paths, workspaceDirs, lsPlugins) {
     for (const entry of safeReaddirWithTypes(root.dir)) {
       if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
       const pPath = join(root.dir, entry.name);
+      if (root.declared && !passesDeclaredFilters(entry.name, pPath, root.declared)) continue;
       const real = safeRealpath(pPath);
       if (seenPaths.has(real)) continue;
 
@@ -516,11 +706,41 @@ function listSubfiles(skillDir) {
   return files.sort();
 }
 
+const INVENTORY_CACHE_TTL_MS = 10_000;
+const inventoryCache = new Map();
+
+export function clearInventoryCache() {
+  inventoryCache.clear();
+}
+
+function makeInventoryCacheKey(options, paths, selectedWorkspace) {
+  return JSON.stringify({
+    home: paths.home,
+    geminiDir: paths.geminiDir,
+    configDir: paths.configDir,
+    appDataDir: paths.appDataDir,
+    ws: selectedWorkspace,
+    dataDir: options.dataDir || '',
+    skipLs: Boolean(options.skipLs),
+    favs: Array.isArray(options.favorites) ? [...options.favorites].sort() : [],
+    notes: options.customNotes || {},
+    savedWs: Array.isArray(options.savedWorkspaces) ? options.savedWorkspaces : [],
+  });
+}
+
 export async function scanSkillsInventory(options = {}) {
   const paths = getPaths(options.paths);
   const expandedWorkspace =
     typeof options.workspace === 'string' && options.workspace.trim() ? expandTilde(options.workspace) : '';
   const selectedWorkspace = expandedWorkspace && existsSync(expandedWorkspace) ? resolve(expandedWorkspace) : '';
+  const cacheKey = makeInventoryCacheKey(options, paths, selectedWorkspace);
+  if (!options.forceRefresh) {
+    const cached = inventoryCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < INVENTORY_CACHE_TTL_MS) {
+      return cached.value;
+    }
+  }
+
   const workspaceDirs = selectedWorkspace ? [selectedWorkspace] : [];
   const workspaceUris = workspaceDirs.map(pathToUri);
   const customNotes = options.customNotes || {};
@@ -533,17 +753,37 @@ export async function scanSkillsInventory(options = {}) {
   const sources = [];
 
   for (const w of workspaceDirs) {
+    const wsName = basename(w);
     for (const folder of ['.agents', '.agent', '_agents', '_agent']) {
       sources.push({
         dir: join(w, folder, 'skills'),
         scopeType: 'workspace',
+        scopeKind: 'workspace',
+        scopeDetail: wsName,
         scopeLabel: '项目工作区',
         groupId: `workspace:${w}`,
-        groupLabel: `项目：${basename(w)}`,
+        groupLabel: `项目：${wsName}`,
         pluginDir: null,
         pluginEnabled: true,
         isBuiltin: false,
       });
+    }
+    for (const folder of ['.agents', '.agent', '_agents', '_agent']) {
+      for (const decl of loadDeclaredManifest(join(w, folder, 'skills.json'), w, w)) {
+        sources.push({
+          dir: decl.dir,
+          declared: decl,
+          scopeType: 'workspace',
+          scopeKind: 'workspace_declared',
+          scopeDetail: wsName,
+          scopeLabel: `项目声明 · ${wsName}`,
+          groupId: `workspace:${w}`,
+          groupLabel: `项目：${wsName}`,
+          pluginDir: null,
+          pluginEnabled: true,
+          isBuiltin: false,
+        });
+      }
     }
   }
 
@@ -552,6 +792,8 @@ export async function scanSkillsInventory(options = {}) {
       dir: join(p.path, 'skills'),
       directSkillDir: existsSync(join(p.path, 'SKILL.md')) ? p.path : null,
       scopeType: 'plugin',
+      scopeKind: 'workspace_plugin',
+      scopeDetail: p.displayName,
       scopeLabel: `项目插件 · ${p.displayName}`,
       groupId: `plugin:${p.dir}`,
       groupLabel: p.displayName,
@@ -565,7 +807,35 @@ export async function scanSkillsInventory(options = {}) {
   sources.push({
     dir: join(paths.configDir, 'skills'),
     scopeType: 'global',
+    scopeKind: 'global',
+    scopeDetail: '~/.gemini/config/skills',
     scopeLabel: '全局自定义',
+    groupId: 'global',
+    groupLabel: '全局技能 (~/.gemini/config/skills)',
+    pluginDir: null,
+    pluginEnabled: true,
+    isBuiltin: false,
+  });
+
+  sources.push({
+    dir: join(paths.geminiDir, 'skills'),
+    scopeType: 'global',
+    scopeKind: 'global_gemini',
+    scopeDetail: '~/.gemini/skills',
+    scopeLabel: '全局技能 (~/.gemini/skills)',
+    groupId: 'global',
+    groupLabel: '全局技能 (~/.gemini/config/skills)',
+    pluginDir: null,
+    pluginEnabled: true,
+    isBuiltin: false,
+  });
+
+  sources.push({
+    dir: join(paths.home, '.agents', 'skills'),
+    scopeType: 'global',
+    scopeKind: 'global_agents',
+    scopeDetail: '~/.agents/skills',
+    scopeLabel: '全局技能 (~/.agents/skills)',
     groupId: 'global',
     groupLabel: '全局技能 (~/.gemini/config/skills)',
     pluginDir: null,
@@ -578,6 +848,8 @@ export async function scanSkillsInventory(options = {}) {
       dir: join(p.path, 'skills'),
       directSkillDir: existsSync(join(p.path, 'SKILL.md')) ? p.path : null,
       scopeType: 'plugin',
+      scopeKind: 'global_plugin',
+      scopeDetail: p.displayName,
       scopeLabel: `插件 · ${p.displayName}`,
       groupId: `plugin:${p.dir}`,
       groupLabel: p.displayName,
@@ -593,6 +865,8 @@ export async function scanSkillsInventory(options = {}) {
       dir: join(p.path, 'skills'),
       directSkillDir: existsSync(join(p.path, 'SKILL.md')) ? p.path : null,
       scopeType: 'builtin',
+      scopeKind: 'builtin_plugin',
+      scopeDetail: p.displayName,
       scopeLabel: `内置插件 · ${p.displayName}`,
       groupId: `plugin:${p.dir}`,
       groupLabel: `内置插件 · ${p.displayName}`,
@@ -606,6 +880,8 @@ export async function scanSkillsInventory(options = {}) {
   sources.push({
     dir: join(paths.appDataDir, 'builtin', 'skills'),
     scopeType: 'builtin',
+    scopeKind: 'builtin_skills',
+    scopeDetail: '',
     scopeLabel: '系统内置 Skill',
     groupId: 'builtin_skills',
     groupLabel: '系统内置 Skill',
@@ -613,6 +889,23 @@ export async function scanSkillsInventory(options = {}) {
     pluginEnabled: true,
     isBuiltin: true,
   });
+
+  // Global declared skills.json (lowest precedence)
+  for (const decl of loadDeclaredManifest(join(paths.configDir, 'skills.json'), paths.configDir, paths.configDir)) {
+    sources.push({
+      dir: decl.dir,
+      declared: decl,
+      scopeType: 'global',
+      scopeKind: 'global_declared',
+      scopeDetail: basename(decl.dir),
+      scopeLabel: `全局声明 · ${basename(decl.dir)}`,
+      groupId: 'global',
+      groupLabel: '全局技能 (~/.gemini/config/skills)',
+      pluginDir: null,
+      pluginEnabled: true,
+      isBuiltin: false,
+    });
+  }
 
   const activeByName = new Map(); // skill name -> active item
   const seenSkillFiles = new Set();
@@ -640,7 +933,13 @@ export async function scanSkillsInventory(options = {}) {
     } else if (activeByName.has(name)) {
       status = 'overridden';
       const winner = activeByName.get(name);
-      overriddenBy = { name: winner.name, scopeLabel: winner.scopeLabel, path: winner.path };
+      overriddenBy = {
+        name: winner.name,
+        scopeLabel: winner.scopeLabel,
+        scopeKind: winner.scopeKind,
+        scopeDetail: winner.scopeDetail,
+        path: winner.path,
+      };
     }
 
     const slashVisible = status === 'active' && !disableSlashCommand;
@@ -661,8 +960,11 @@ export async function scanSkillsInventory(options = {}) {
       defaultZhSummary: zh.defaultZhSummary,
       hasCustomNote: zh.hasCustomNote,
       category: zh.category,
+      categoryKey: zh.categoryKey,
       isNativeZh: zh.isNativeZh,
       scopeType: src.scopeType,
+      scopeKind: src.scopeKind,
+      scopeDetail: src.scopeDetail || '',
       scopeLabel: src.scopeLabel,
       groupId: src.groupId,
       groupLabel: src.groupLabel,
@@ -699,7 +1001,9 @@ export async function scanSkillsInventory(options = {}) {
     }
     for (const entry of safeReaddirWithTypes(src.dir)) {
       if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-      processSkillDir(join(src.dir, entry.name), src);
+      const skillDir = join(src.dir, entry.name);
+      if (src.declared && !passesDeclaredFilters(entry.name, skillDir, src.declared)) continue;
+      processSkillDir(skillDir, src);
     }
   }
 
@@ -718,8 +1022,11 @@ export async function scanSkillsInventory(options = {}) {
       defaultZhSummary: cmd.zhSummary,
       hasCustomNote: Boolean(customNote),
       category: cmd.category,
+      categoryKey: getCategoryKey(cmd.category),
       isNativeZh: false,
       scopeType: 'slash_builtin',
+      scopeKind: 'slash_builtin',
+      scopeDetail: '',
       scopeLabel: '系统原生 / 指令',
       groupId: 'builtin_slash',
       groupLabel: '系统原生 / 指令',
@@ -730,6 +1037,8 @@ export async function scanSkillsInventory(options = {}) {
       status: 'active',
       overriddenBy: null,
       sharedSlashWithSkill: sharedSkill ? sharedSkill.scopeLabel : null,
+      sharedSlashWithScopeKind: sharedSkill ? sharedSkill.scopeKind : null,
+      sharedSlashWithScopeDetail: sharedSkill ? sharedSkill.scopeDetail : null,
       disableSlashCommand: false,
       disableModelInvocation: false,
       slashVisible: true,
@@ -769,25 +1078,54 @@ export async function scanSkillsInventory(options = {}) {
     pluginsEnabled: plugins.filter((p) => p.enabled).length,
   };
 
+  const pluginStatsByDir = new Map();
+  for (const item of items) {
+    if (!item.pluginDir) continue;
+    let bucket = pluginStatsByDir.get(item.pluginDir);
+    if (!bucket) {
+      bucket = { skillCount: 0, activeSkillCount: 0, indexTokens: 0 };
+      pluginStatsByDir.set(item.pluginDir, bucket);
+    }
+    bucket.skillCount++;
+    if (item.status === 'active') {
+      bucket.activeSkillCount++;
+      bucket.indexTokens += item.indexTokens;
+    }
+  }
+
   const workspaces = discoverCandidateWorkspaces(paths, options.savedWorkspaces || []);
 
-  return {
+  const inventory = {
     scannedAt: new Date().toISOString(),
     lsConnected: Array.isArray(lsPlugins),
     bridgeConnected: Boolean(options.dataDir && readBridgeConfig(options.dataDir)?.lsConfigured),
     selectedWorkspace,
     workspaces,
     stats,
-    plugins: plugins.map((p) => ({
-      name: p.name,
-      displayName: p.displayName,
-      dir: p.dir,
-      enabled: p.enabled,
-      isBuiltin: p.isBuiltin,
-      scopeType: p.scopeType,
-    })),
+    plugins: plugins.map((p) => {
+      const ps = pluginStatsByDir.get(p.dir) || { skillCount: 0, activeSkillCount: 0, indexTokens: 0 };
+      return {
+        name: p.name,
+        displayName: p.displayName,
+        dir: p.dir,
+        enabled: p.enabled,
+        isBuiltin: p.isBuiltin,
+        scopeType: p.scopeType,
+        skillCount: ps.skillCount,
+        activeSkillCount: ps.activeSkillCount,
+        indexTokens: ps.indexTokens,
+      };
+    }),
     items,
   };
+
+  inventoryCache.set(cacheKey, { at: Date.now(), value: inventory });
+  if (inventoryCache.size > 16) {
+    const oldestKey = inventoryCache.keys().next().value;
+    if (oldestKey) inventoryCache.delete(oldestKey);
+  }
+
+  return inventory;
 }
 
 export async function readSkillDetail(id, options = {}) {
@@ -821,6 +1159,95 @@ export async function readSkillDetail(id, options = {}) {
     frontmatter: meta,
     subfiles,
     customizationUri: item.pluginDir ? `customization://${item.pluginDir}` : null,
+  };
+}
+
+const MAX_SUBFILE_BYTES = 256 * 1024;
+
+export async function readSkillSubfile(id, relPath, options = {}) {
+  if (typeof relPath !== 'string' || !relPath.trim()) {
+    return { error: 'Invalid subfile path' };
+  }
+  const cleanRel = relPath.trim().replace(/\\/g, '/');
+  if (cleanRel.startsWith('/') || cleanRel.includes('\0') || cleanRel.split('/').includes('..')) {
+    return { error: 'Subfile path traversal is not allowed' };
+  }
+
+  const inventory = await scanSkillsInventory(options);
+  const item = inventory.items.find((x) => x.id === id || x.name === id);
+  if (!item || !item.skillDir) {
+    return { error: `Skill not found or has no local directory: ${id}` };
+  }
+
+  const realRoot = safeRealpath(item.skillDir);
+  const candidate = resolve(realRoot, cleanRel);
+  if (!existsSync(candidate)) {
+    return { error: `Subfile not found: ${cleanRel}` };
+  }
+  const realTarget = safeRealpath(candidate);
+  const relCheck = relative(realRoot, realTarget).replace(/\\/g, '/');
+  if (!relCheck || relCheck.startsWith('..') || isAbsolute(relCheck)) {
+    return { error: 'Subfile escapes skill directory' };
+  }
+
+  let st;
+  try {
+    st = statSync(realTarget);
+  } catch {
+    return { error: `Unable to stat subfile: ${cleanRel}` };
+  }
+  if (!st.isFile()) {
+    return { error: `Subfile is not a regular file: ${cleanRel}` };
+  }
+
+  let buf;
+  try {
+    buf = readFileSync(realTarget);
+  } catch {
+    return { error: `Unable to read subfile: ${cleanRel}` };
+  }
+
+  const sampleLen = Math.min(buf.length, 4096);
+  let isBinary = false;
+  for (let i = 0; i < sampleLen; i++) {
+    if (buf[i] === 0) {
+      isBinary = true;
+      break;
+    }
+  }
+
+  const ext = extname(realTarget).toLowerCase().replace(/^\./, '');
+  if (isBinary) {
+    return {
+      id: item.id,
+      skillName: item.name,
+      relPath: relCheck,
+      fullPath: realTarget,
+      fileUri: pathToUri(realTarget),
+      ext,
+      bytes: st.size,
+      lines: 0,
+      truncated: false,
+      isBinary: true,
+      content: '',
+    };
+  }
+
+  const truncated = buf.length > MAX_SUBFILE_BYTES;
+  const content = (truncated ? buf.subarray(0, MAX_SUBFILE_BYTES) : buf).toString('utf-8');
+  const lines = content ? content.split('\n').length : 0;
+  return {
+    id: item.id,
+    skillName: item.name,
+    relPath: relCheck,
+    fullPath: realTarget,
+    fileUri: pathToUri(realTarget),
+    ext,
+    bytes: st.size,
+    lines,
+    truncated,
+    isBinary: false,
+    content,
   };
 }
 

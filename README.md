@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Antigravity MCP App](https://img.shields.io/badge/Antigravity-MCP%20App-6366f1)](https://github.com/my199511/agy-skill-hub)
-[![Release v1.1.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/latest)
+[![Release v1.2.0](https://img.shields.io/github/v/release/my199511/agy-skill-hub?label=Release)](https://github.com/my199511/agy-skill-hub/releases/latest)
 [![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
 
 **Google Antigravity 桌面客户端的原生可视化 Skill 与 `/` 斜杠菜单全景管理面板。**
@@ -44,13 +44,14 @@
   - **当前生效可用**：实时过滤并按 Antigravity 优先级规则去重
   - **`/` 菜单可唤出**：精准对齐按 `/` 能弹出的唯一指令数，并单独标出「仅 AI 后台自动触发」的 Skill
   - **未启用 / 被覆盖**：一眼排查「所属插件已关闭」或「被同名高优先级覆盖」的条目及覆盖来源路径
-- **中英双语导读 + 自定义中文备注**
-  - 为常见官方及社区生态（Antigravity 内置、Firebase、Gemini API、InVideo、Matt Pocock Skills、Context/Usage 等）内置 **80+ 条一句话中文导读与分类标签**
-  - 保留原始 `/` 菜单英文描述与完整 `SKILL.md` Markdown 渲染正文
-  - 支持在面板内随时编辑并持久化保存你自己的中文备注与星标置顶（`★`）
-- **Token 开销透视 & 项目工作区切换**
-  - 直观对比每个 Skill 的「常驻索引 Token」与「按需激活正文 Token」
-  - 自动发现 `~/.gemini/config/projects/*.json` 中注册的本地项目，也支持手动添加任意项目目录，一键核对 `.agents/skills` 的项目级 Skill 与覆盖关系
+- **中英双语导读 + 自定义中文备注 + 彻底双语界面**
+  - 为官方及主流社区生态（Antigravity 内置、Firebase、Gemini API、InVideo、Chrome DevTools、Superpowers、Matt Pocock Skills、Context/Usage 等）内置 **110+ 条一句话中文导读与分类标签**
+  - 保留原始 `/` 菜单英文描述、完整 `SKILL.md` Markdown 渲染（支持代码块一键复制）及**附属文件（`scripts/`、`references/`、`docs/`）在线预览**
+  - 支持在面板内随时编辑并持久化保存你自己的中文备注与星标置顶（`★`），中/英文界面完整切换无混排
+- **Token 开销排序、插件总览 & 全作用域扫描**
+  - 区分中/英文字符精准估算「常驻索引 Token」与「按需激活正文 Token」，支持按 Token 降序排序快速排查上下文大户
+  - 顶部可点击展开「插件状态总览」按插件筛选，点击分类标签可一键按分类过滤，并实时显示 LS/桥接在线状态
+  - 完整对齐 Antigravity 官方发现规则：支持项目 `.agents/skills`、`~/.gemini/config/skills`、`~/.gemini/skills`、`~/.agents/skills` 及声明式 `skills.json` / `plugins.json`（含 `entries`/`inherits`/`include_only`/`exclude`）
 - **与对话无缝联动**
   - 随时一键复制 `/指令`
   - **在右侧分栏中**：支持「📎 挂载到当前对话（上下文胶囊）」、`🚀 发送到当前对话`、`📄 在侧栏打开 SKILL.md 源文件`
@@ -93,9 +94,9 @@ cd agy-skill-hub
 1. **左侧栏全屏浏览**：点击 Antigravity 左侧导航栏的 **「技能中心」**，进入双栏工作台（左侧分组列表 + 右侧常驻 `SKILL.md` 详情检查器）。
 2. **右侧分栏随时查阅**：点击对话右侧辅助面板顶部的 `+` 菜单选择 **「技能中心」**，或在对话中输入 `/skill-hub`（支持直接说 `/skill-hub 搜索 firebase`）。
 3. **快捷键与筛选**：
-   - 按 `/` 键快速聚焦搜索框
-   - 切换顶部「项目工作区下拉框」可检查不同项目的 `.agents/skills`
-   - 点击顶部四个统计卡或标签胶囊（`/ 菜单可唤出`、`星标收藏`、`插件技能`、`仅后台自动调用`、`未启用/被覆盖`）快速定位目标技能
+   - 按 `/` 键快速聚焦搜索框，按 `↑` / `↓` 键切换上下一个 Skill，按 `Esc` 键关闭弹层或清空搜索
+   - 切换顶部「项目工作区下拉框」可检查不同项目的 `.agents/skills` 与 `skills.json`
+   - 点击顶部四个统计卡、插件状态总览、分类标签或排序器（常驻 Token ↓ / 总计 Token ↓）快速定位目标技能
 
 ---
 

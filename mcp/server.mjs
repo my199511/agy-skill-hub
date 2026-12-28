@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   expandTilde,
   readSkillDetail,
+  readSkillSubfile,
   scanSkillsInventory,
   startConversationWithSkill,
 } from './scanner.mjs';
@@ -25,7 +27,7 @@ const APP_URI = 'ui://skill-hub/app.html';
 
 const SERVER_INFO = {
   name: 'skill-hub',
-  version: '1.1.0',
+  version: '1.2.0',
 };
 
 function parseDataDirArg() {
@@ -66,7 +68,14 @@ function readState() {
 
 function writeState(nextState) {
   mkdirSync(DATA_DIR, { recursive: true });
-  writeFileSync(STATE_PATH, JSON.stringify(nextState, null, 2), 'utf-8');
+  const tmpPath = join(DATA_DIR, `.state.${process.pid}.${randomBytes(6).toString('hex')}.tmp`);
+  writeFileSync(tmpPath, JSON.stringify(nextState, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  try {
+    chmodSync(tmpPath, 0o600);
+  } catch {
+    // ignore on filesystems that don't support chmod
+  }
+  renameSync(tmpPath, STATE_PATH);
 }
 
 const TOOLS = [
@@ -135,6 +144,26 @@ const TOOLS = [
         workspace: { type: 'string' },
       },
       required: ['id'],
+      additionalProperties: false,
+    },
+    _meta: {
+      ui: {
+        visibility: ['app'],
+      },
+    },
+  },
+  {
+    name: 'skill_hub_read_subfile',
+    title: 'Read a bundled skill subfile',
+    description: 'App-only tool to safely read a text subfile (scripts/, references/, docs/, etc.) inside a skill directory.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        relPath: { type: 'string' },
+        workspace: { type: 'string' },
+      },
+      required: ['id', 'relPath'],
       additionalProperties: false,
     },
     _meta: {
@@ -229,6 +258,7 @@ async function handleToolCall(name, args = {}) {
       favorites: state.favorites,
       savedWorkspaces: state.savedWorkspaces,
       dataDir: DATA_DIR,
+      forceRefresh: true,
     });
     const structuredContent = {
       ...stripPathsForPayload(inventory, state),
@@ -249,6 +279,7 @@ async function handleToolCall(name, args = {}) {
       favorites: state.favorites,
       savedWorkspaces: state.savedWorkspaces,
       dataDir: DATA_DIR,
+      forceRefresh: true,
     });
     return {
       content: [{ type: 'text', text: 'Refreshed.' }],
@@ -277,6 +308,28 @@ async function handleToolCall(name, args = {}) {
     };
   }
 
+  if (name === 'skill_hub_read_subfile') {
+    const workspace = typeof args.workspace === 'string' ? args.workspace : state.selectedWorkspace;
+    const sub = await readSkillSubfile(args.id, args.relPath, {
+      workspace,
+      customNotes: state.customNotes,
+      favorites: state.favorites,
+      savedWorkspaces: state.savedWorkspaces,
+      dataDir: DATA_DIR,
+    });
+    if (sub?.error) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: sub.error }],
+        structuredContent: sub,
+      };
+    }
+    return {
+      content: [{ type: 'text', text: `Loaded subfile ${sub.relPath}` }],
+      structuredContent: sub,
+    };
+  }
+
   if (name === 'skill_hub_update_state') {
     const next = {
       favorites: [...state.favorites],
@@ -299,6 +352,7 @@ async function handleToolCall(name, args = {}) {
     }
 
     let workspaceError = null;
+    let workspaceErrorPath = null;
     if (typeof args.addWorkspace === 'string' && args.addWorkspace.trim()) {
       const resolved = resolve(expandTilde(args.addWorkspace));
       if (existsSync(resolved) && statSync(resolved).isDirectory()) {
@@ -307,6 +361,7 @@ async function handleToolCall(name, args = {}) {
         }
         next.selectedWorkspace = resolved;
       } else {
+        workspaceErrorPath = resolved;
         workspaceError = `目录不存在或不可访问: ${resolved}`;
       }
     }
@@ -333,10 +388,12 @@ async function handleToolCall(name, args = {}) {
       favorites: next.favorites,
       savedWorkspaces: next.savedWorkspaces,
       dataDir: DATA_DIR,
+      forceRefresh: true,
     });
     const payload = {
       ...stripPathsForPayload(inventory, next),
       workspaceError,
+      workspaceErrorPath,
     };
     return {
       content: [{ type: 'text', text: workspaceError || 'State updated.' }],

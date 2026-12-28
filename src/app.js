@@ -11,13 +11,38 @@ const ToggleAuxPaneResultSchema = z
   })
   .passthrough();
 
+const CATEGORY_I18N = {
+  planning: { zh: '规划与协作', en: 'Planning & Collab' },
+  coding: { zh: '代码与架构', en: 'Code & Architecture' },
+  ui_context: { zh: '界面与上下文', en: 'UI & Context' },
+  system: { zh: '系统与定制', en: 'System & Customization' },
+  automation: { zh: '办公与自动化', en: 'Automation & Productivity' },
+  devtools: { zh: '浏览器与调试', en: 'Browser & DevTools' },
+  firebase: { zh: 'Firebase 云开发', en: 'Firebase Cloud' },
+  gemini: { zh: 'Gemini 与多模态', en: 'Gemini & Multimodal' },
+  invideo: { zh: 'InVideo 视频工作流', en: 'InVideo Video' },
+  custom: { zh: '自定义扩展', en: 'Custom Extensions' },
+};
+
 const I18N = {
   zh: {
     title: '技能中心',
     subtitle: '已安装 Skill 与 / 斜杠菜单全景面板',
     pluginsEnabled: (en, tot) => `${en}/${tot} 插件启用`,
+    pluginsPanelTitle: '插件状态总览（点击插件可按插件筛选 Skill）',
+    pluginsClearFilter: '显示全部插件',
+    pluginOn: '已启用',
+    pluginOff: '已禁用',
+    pluginSkillCount: (act, tot) => `${act}/${tot} Skill`,
+    connLiveBridge: '实时 · 桥接在线',
+    connLiveLs: '实时 · LS 在线',
+    connOffline: '离线磁盘扫描',
+    connLiveBridgeTip: '已连接本地 Language Server 与 ls_bridge，插件启停实时同步且支持一键新建对话',
+    connLiveLsTip: '已直连本地 Language Server，插件启停状态实时同步',
+    connOfflineTip: '当前为本地磁盘只读扫描模式（重启 Antigravity 可激活后台桥接）',
     globalView: '🌐 全局默认视图',
     wsSelectTitle: '切换项目工作区以扫描 .agents/skills',
+    wsNotFound: (p) => `目录不存在或不可访问: ${p}`,
     addWorkspace: '+ 添加项目目录',
     removeWorkspace: '移除已保存的项目目录',
     wsPlaceholder: '输入本地项目绝对路径（支持 ~，含 .agents/skills）...',
@@ -34,7 +59,14 @@ const I18N = {
     statSlashSub: (auto) => `另有 ${auto} 项仅后台触发`,
     statInactive: '未启用 / 被覆盖',
     statInactiveSub: (disabled, overridden) => `未启插件 ${disabled} · 覆盖 ${overridden}`,
-    searchPlaceholder: '搜索 /指令、中文导读、英文描述、分类或插件名... (按 / 聚焦)',
+    searchPlaceholder: '搜索 /指令、中文导读、英文描述、分类或插件名... (按 / 聚焦，↑↓ 切换)',
+    sortDefault: '默认排序',
+    sortIndexDesc: '常驻 Token ↓',
+    sortTotalDesc: '总计 Token ↓',
+    sortNameAsc: '名称 A-Z',
+    activeCatChip: (label) => `分类: ${label}`,
+    activePluginChip: (label) => `插件: ${label}`,
+    filterCatTitle: '点击按此分类筛选',
     groupMode: '按来源分组',
     flatMode: '平铺列表',
     filterAll: '全部',
@@ -49,6 +81,7 @@ const I18N = {
     filterInactive: '未启用/被覆盖',
     backToList: '← 返回列表',
     copyShort: '复制',
+    copyCode: '复制代码',
     copyCmd: '复制 /指令',
     copyPrompt: '复制指令',
     copied: '已复制',
@@ -65,7 +98,14 @@ const I18N = {
     copySourcePath: '复制源文件路径',
     zhGuideLabel: '中文用途导读',
     origDescLabel: '原始 / 菜单说明',
-    subfilesLabel: '附属目录文件',
+    subfilesLabel: '附属目录文件（点击预览）',
+    subfileLoading: '正在读取附属文件...',
+    subfileBinary: '该文件为二进制内容，暂不支持文本预览。',
+    subfileTruncated: '文件较大，仅展示前 256 KB 内容。',
+    subfileLines: (n, kb) => `${n} 行 · ${kb}`,
+    subfileCopy: '复制内容',
+    subfileOpen: '侧栏打开',
+    subfileLoadFailed: (msg) => `读取附属文件失败: ${msg}`,
     markdownLabel: '完整 SKILL.md 正文',
     tokIndex: '常驻索引 Token',
     tokBody: '按需正文 Token',
@@ -115,8 +155,20 @@ const I18N = {
     title: 'Skill Hub',
     subtitle: 'Installed & Active Skills + Slash Commands',
     pluginsEnabled: (en, tot) => `${en}/${tot} plugins on`,
+    pluginsPanelTitle: 'Installed Plugins (click a plugin to filter its skills)',
+    pluginsClearFilter: 'Show All Plugins',
+    pluginOn: 'Enabled',
+    pluginOff: 'Disabled',
+    pluginSkillCount: (act, tot) => `${act}/${tot} skills`,
+    connLiveBridge: 'Live · LS + Bridge',
+    connLiveLs: 'Live · LS',
+    connOffline: 'Disk Scan',
+    connLiveBridgeTip: 'Connected to local Language Server & ls_bridge for live plugin status and new-chat launch',
+    connLiveLsTip: 'Connected directly to local Language Server for live plugin status',
+    connOfflineTip: 'Read-only local disk scan mode (restart Antigravity to activate the background bridge)',
     globalView: '🌐 Global Default',
     wsSelectTitle: 'Switch project workspace to scan .agents/skills',
+    wsNotFound: (p) => `Directory not found or inaccessible: ${p}`,
     addWorkspace: '+ Add Project',
     removeWorkspace: 'Remove saved project directory',
     wsPlaceholder: 'Absolute path to project (~ supported, with .agents/skills)...',
@@ -133,7 +185,14 @@ const I18N = {
     statSlashSub: (auto) => `${auto} auto-only in background`,
     statInactive: 'Disabled / Shadowed',
     statInactiveSub: (disabled, overridden) => `${disabled} disabled · ${overridden} shadowed`,
-    searchPlaceholder: 'Search /command, guide, description, category, or plugin... (press /)',
+    searchPlaceholder: 'Search /command, guide, description, category, or plugin... (/ to focus, ↑↓ to navigate)',
+    sortDefault: 'Default Sort',
+    sortIndexDesc: 'Index Tokens ↓',
+    sortTotalDesc: 'Total Tokens ↓',
+    sortNameAsc: 'Name A-Z',
+    activeCatChip: (label) => `Category: ${label}`,
+    activePluginChip: (label) => `Plugin: ${label}`,
+    filterCatTitle: 'Filter by this category',
     groupMode: 'Grouped',
     flatMode: 'Flat List',
     filterAll: 'All',
@@ -148,6 +207,7 @@ const I18N = {
     filterInactive: 'Inactive',
     backToList: '← Back to list',
     copyShort: 'Copy',
+    copyCode: 'Copy',
     copyCmd: 'Copy /cmd',
     copyPrompt: 'Copy Prompt',
     copied: 'Copied',
@@ -164,7 +224,14 @@ const I18N = {
     copySourcePath: 'Copy Source Path',
     zhGuideLabel: 'Chinese Guide / Summary',
     origDescLabel: 'Original / Menu Description',
-    subfilesLabel: 'Bundled Files',
+    subfilesLabel: 'Bundled Files (click to preview)',
+    subfileLoading: 'Loading bundled file...',
+    subfileBinary: 'Binary file — inline text preview is not available.',
+    subfileTruncated: 'Large file — showing first 256 KB only.',
+    subfileLines: (n, kb) => `${n} lines · ${kb}`,
+    subfileCopy: 'Copy Content',
+    subfileOpen: 'Open in Side Pane',
+    subfileLoadFailed: (msg) => `Failed to load subfile: ${msg}`,
     markdownLabel: 'Full SKILL.md Content',
     tokIndex: 'Index Tokens',
     tokBody: 'Body Tokens',
@@ -216,13 +283,20 @@ const state = {
   payload: null,
   query: '',
   filter: 'all',
+  categoryFilter: '',
+  pluginFilter: '',
+  sortBy: 'default', // default | index_desc | total_desc | name_asc
   viewMode: 'grouped', // grouped | flat
   collapsedGroups: new Set(),
   selectedId: null,
   mobileDetailOpen: false,
   detailCache: new Map(),
+  detailReqSeq: 0,
   loadingDetail: false,
+  subfileCache: new Map(),
+  activeSubfile: null, // { skillId, relPath, loading, data, error }
   showWsAdder: false,
+  showPluginsPanel: false,
   showNoteEditor: false,
   showChatComposer: null, // 'send' | 'new_chat' | null
   composerSubmitting: false,
@@ -233,12 +307,67 @@ const state = {
   caps: {},
 };
 
-const app = new App({ name: 'Skill Hub', version: '1.1.0' }, {});
+const app = new App({ name: 'Skill Hub', version: '1.2.0' }, {});
 
 function t(key, ...args) {
   const entry = (I18N[state.lang] || I18N.zh)[key];
   if (typeof entry === 'function') return entry(...args);
   return entry ?? key;
+}
+
+function getCategoryLabel(itemOrKey) {
+  const key = typeof itemOrKey === 'string' ? itemOrKey : itemOrKey?.categoryKey;
+  if (key && CATEGORY_I18N[key]) {
+    return CATEGORY_I18N[key][state.lang] || CATEGORY_I18N[key].zh;
+  }
+  return typeof itemOrKey === 'object' && itemOrKey?.category ? itemOrKey.category : String(itemOrKey || '');
+}
+
+function formatScopeLabel(kind, detail, fallback) {
+  if (state.lang !== 'en') return fallback || detail || '';
+  switch (kind) {
+    case 'workspace':
+      return detail ? `Project · ${detail}` : 'Project Workspace';
+    case 'workspace_declared':
+      return detail ? `Project Declared · ${detail}` : 'Project Declared';
+    case 'workspace_plugin':
+      return detail ? `Project Plugin · ${detail}` : 'Project Plugin';
+    case 'global':
+      return 'Global Custom (~/.gemini/config/skills)';
+    case 'global_gemini':
+      return 'Global (~/.gemini/skills)';
+    case 'global_agents':
+      return 'Global (~/.agents/skills)';
+    case 'global_declared':
+      return detail ? `Global Declared · ${detail}` : 'Global Declared';
+    case 'global_plugin':
+      return detail ? `Plugin · ${detail}` : 'Plugin';
+    case 'builtin_plugin':
+      return detail ? `Built-in Plugin · ${detail}` : 'Built-in Plugin';
+    case 'builtin_skills':
+      return 'Built-in Skill';
+    case 'slash_builtin':
+      return 'Built-in / Command';
+    default:
+      return fallback || '';
+  }
+}
+
+function formatGroupLabel(groupId, sampleItem) {
+  if (state.lang !== 'en') return sampleItem.groupLabel;
+  if (groupId === 'global') return 'Global Skills (~/.gemini/config/skills & ~/.gemini/skills)';
+  if (groupId === 'builtin_skills') return 'Built-in System Skills';
+  if (groupId === 'builtin_slash') return 'Built-in / Slash Commands';
+  if (groupId.startsWith('workspace:')) return `Project: ${sampleItem.scopeDetail || groupId.slice(10)}`;
+  if (sampleItem.scopeKind === 'builtin_plugin') return `Built-in Plugin · ${sampleItem.scopeDetail || sampleItem.pluginName || ''}`;
+  return sampleItem.scopeDetail || sampleItem.pluginName || sampleItem.groupLabel;
+}
+
+function formatBytes(n) {
+  if (!n || n < 0) return '0 B';
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${n} B`;
 }
 
 function escapeHtml(str) {
@@ -337,6 +466,7 @@ function renderInlineMd(raw) {
     return `\u0000CODE${idx}\u0000`;
   });
   s = escapeHtml(s);
+  s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
@@ -350,14 +480,21 @@ function renderInlineMd(raw) {
   return s;
 }
 
+function renderCodeBlock(codeText, lang) {
+  const langLabel = lang ? escapeHtml(lang) : '';
+  return `<div class="sh-pre-wrap"><div class="sh-pre-bar"><span class="sh-pre-lang">${langLabel}</span><button type="button" class="sh-pre-copy" data-copy-code="1">${escapeHtml(t('copyCode'))}</button></div><pre><code>${escapeHtml(codeText)}</code></pre></div>`;
+}
+
 function renderSafeMarkdown(md) {
   if (!md || !md.trim()) return `<p class="sh-empty">${escapeHtml(t('noBody'))}</p>`;
   const lines = md.replace(/\r\n/g, '\n').split('\n');
   const out = [];
   let inCode = false;
+  let codeLang = '';
   let codeLines = [];
   let listType = null;
   let inTable = false;
+  let quoteLines = [];
 
   const closeList = () => {
     if (listType) {
@@ -371,18 +508,27 @@ function renderSafeMarkdown(md) {
       inTable = false;
     }
   };
+  const closeQuote = () => {
+    if (quoteLines.length) {
+      out.push(`<blockquote>${quoteLines.map(renderInlineMd).join('<br />')}</blockquote>`);
+      quoteLines = [];
+    }
+  };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.trim().startsWith('```')) {
       closeList();
       closeTable();
+      closeQuote();
       if (!inCode) {
         inCode = true;
+        codeLang = line.trim().slice(3).trim();
         codeLines = [];
       } else {
         inCode = false;
-        out.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+        out.push(renderCodeBlock(codeLines.join('\n'), codeLang));
+        codeLang = '';
       }
       continue;
     }
@@ -395,12 +541,14 @@ function renderSafeMarkdown(md) {
     if (!trimmed) {
       closeList();
       closeTable();
+      closeQuote();
       continue;
     }
 
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
       closeList();
       closeTable();
+      closeQuote();
       out.push('<hr />');
       continue;
     }
@@ -408,6 +556,7 @@ function renderSafeMarkdown(md) {
     // Table row
     if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
       closeList();
+      closeQuote();
       const cells = trimmed.slice(1, -1).split('|').map((c) => c.trim());
       if (!inTable && i + 1 < lines.length && /^\|[\s:|-]+\|$/.test(lines[i + 1].trim())) {
         out.push('<table><thead><tr>');
@@ -430,6 +579,7 @@ function renderSafeMarkdown(md) {
     const hMatch = /^(#{1,6})\s+(.+)$/.exec(trimmed);
     if (hMatch) {
       closeList();
+      closeQuote();
       const lvl = hMatch[1].length;
       out.push(`<h${lvl}>${renderInlineMd(hMatch[2])}</h${lvl}>`);
       continue;
@@ -437,8 +587,10 @@ function renderSafeMarkdown(md) {
 
     if (trimmed.startsWith('>')) {
       closeList();
-      out.push(`<blockquote>${renderInlineMd(trimmed.replace(/^>\s?/, ''))}</blockquote>`);
+      quoteLines.push(trimmed.replace(/^>\s?/, ''));
       continue;
+    } else {
+      closeQuote();
     }
 
     const ulMatch = /^[-*+]\s+(.+)$/.exec(trimmed);
@@ -468,8 +620,9 @@ function renderSafeMarkdown(md) {
   }
 
   if (inCode) {
-    out.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+    out.push(renderCodeBlock(codeLines.join('\n'), codeLang));
   }
+  closeQuote();
   closeList();
   closeTable();
   return out.join('\n');
@@ -512,12 +665,33 @@ function getFilteredItems() {
         break;
     }
 
+    if (state.categoryFilter && item.categoryKey !== state.categoryFilter) {
+      return false;
+    }
+
+    if (state.pluginFilter && item.pluginDir !== state.pluginFilter) {
+      return false;
+    }
+
     if (!q) return true;
-    const hay = `${item.name} ${item.command} ${item.zhSummary} ${item.description} ${item.category} ${item.scopeLabel} ${item.pluginName || ''}`.toLowerCase();
+    const catEn = item.categoryKey && CATEGORY_I18N[item.categoryKey] ? CATEGORY_I18N[item.categoryKey].en : '';
+    const scopeEn = formatScopeLabel(item.scopeKind, item.scopeDetail, item.scopeLabel);
+    const hay = `${item.name} ${item.command} ${item.zhSummary} ${item.description} ${item.category} ${catEn} ${item.scopeLabel} ${scopeEn} ${item.pluginName || ''}`.toLowerCase();
     return hay.includes(q);
   });
 
   filtered.sort((a, b) => {
+    if (state.sortBy === 'index_desc') {
+      if (b.indexTokens !== a.indexTokens) return b.indexTokens - a.indexTokens;
+      return a.name.localeCompare(b.name);
+    }
+    if (state.sortBy === 'total_desc') {
+      if (b.totalTokens !== a.totalTokens) return b.totalTokens - a.totalTokens;
+      return a.name.localeCompare(b.name);
+    }
+    if (state.sortBy === 'name_asc') {
+      return a.name.localeCompare(b.name);
+    }
     if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
     const aAct = a.status === 'active' ? 0 : 1;
     const bAct = b.status === 'active' ? 0 : 1;
@@ -526,6 +700,23 @@ function getFilteredItems() {
   });
 
   return filtered;
+}
+
+function getOrderedVisibleItems() {
+  const filtered = getFilteredItems();
+  if (state.viewMode === 'flat' || state.sortBy !== 'default') return filtered;
+  const groups = new Map();
+  for (const item of filtered) {
+    if (!groups.has(item.groupId)) groups.set(item.groupId, []);
+    groups.get(item.groupId).push(item);
+  }
+  const ordered = [];
+  for (const [gid, list] of groups.entries()) {
+    if (!state.collapsedGroups.has(gid)) {
+      ordered.push(...list);
+    }
+  }
+  return ordered;
 }
 
 function computeFilterCounts() {
@@ -546,6 +737,7 @@ function computeFilterCounts() {
 
 async function fetchSkillDetail(id) {
   if (!id || state.detailCache.has(id)) return;
+  const reqSeq = ++state.detailReqSeq;
   state.loadingDetail = true;
   renderDetailOnly();
   try {
@@ -560,10 +752,73 @@ async function fetchSkillDetail(id) {
       state.detailCache.set(id, res.structuredContent);
     }
   } catch (err) {
-    showToast(t('detailLoadFailed', err?.message || err));
+    if (state.selectedId === id) {
+      showToast(t('detailLoadFailed', err?.message || err));
+    }
   } finally {
-    state.loadingDetail = false;
+    if (state.detailReqSeq === reqSeq) {
+      state.loadingDetail = false;
+    }
+    if (state.selectedId === id) {
+      renderDetailOnly();
+    }
+  }
+}
+
+async function openSubfilePreview(skillId, relPath) {
+  if (!skillId || !relPath) return;
+  if (state.activeSubfile && state.activeSubfile.skillId === skillId && state.activeSubfile.relPath === relPath) {
+    state.activeSubfile = null;
     renderDetailOnly();
+    return;
+  }
+  const cacheKey = `${skillId}::${relPath}`;
+  if (state.subfileCache.has(cacheKey)) {
+    state.activeSubfile = {
+      skillId,
+      relPath,
+      loading: false,
+      data: state.subfileCache.get(cacheKey),
+      error: null,
+    };
+    renderDetailOnly();
+    return;
+  }
+
+  state.activeSubfile = { skillId, relPath, loading: true, data: null, error: null };
+  renderDetailOnly();
+  try {
+    const res = await app.callServerTool({
+      name: 'skill_hub_read_subfile',
+      arguments: {
+        id: skillId,
+        relPath,
+        workspace: state.payload?.selectedWorkspace || '',
+      },
+    });
+    if (res?.isError || res?.structuredContent?.error) {
+      const msg = res?.structuredContent?.error || 'Read failed';
+      if (state.activeSubfile?.skillId === skillId && state.activeSubfile?.relPath === relPath) {
+        state.activeSubfile = { skillId, relPath, loading: false, data: null, error: msg };
+        renderDetailOnly();
+      }
+      showToast(t('subfileLoadFailed', msg));
+      return;
+    }
+    if (res?.structuredContent) {
+      state.subfileCache.set(cacheKey, res.structuredContent);
+      if (state.activeSubfile?.skillId === skillId && state.activeSubfile?.relPath === relPath) {
+        state.activeSubfile = { skillId, relPath, loading: false, data: res.structuredContent, error: null };
+        renderDetailOnly();
+      }
+    }
+  } catch (err) {
+    const msg = err?.message || String(err);
+    if (state.activeSubfile?.skillId === skillId && state.activeSubfile?.relPath === relPath) {
+      state.activeSubfile = { skillId, relPath, loading: false, data: null, error: msg };
+      renderDetailOnly();
+    }
+    showToast(t('subfileLoadFailed', msg));
   }
 }
 
@@ -573,9 +828,29 @@ async function selectSkill(id, openMobile = false) {
   state.showNoteEditor = false;
   state.showChatComposer = null;
   state.composerSubmitting = false;
-  if (changed) state.chatBanner = null;
-  if (openMobile) state.mobileDetailOpen = true;
-  render();
+  if (changed) {
+    state.chatBanner = null;
+    state.activeSubfile = null;
+  }
+
+  if (openMobile) {
+    state.mobileDetailOpen = true;
+    render();
+  } else {
+    // Update selected card highlight in-place to preserve list scroll position
+    const listPane = document.getElementById('sh-list-pane');
+    if (listPane) {
+      listPane.querySelectorAll('.sh-card.is-selected').forEach((el) => el.classList.remove('is-selected'));
+      listPane.querySelectorAll('.sh-card[data-skill-id]').forEach((el) => {
+        if (el.dataset.skillId === id) el.classList.add('is-selected');
+      });
+      renderDetailOnly();
+      const detailPane = document.getElementById('sh-detail-pane');
+      if (detailPane && changed) detailPane.scrollTop = 0;
+    } else {
+      render();
+    }
+  }
   await fetchSkillDetail(id);
 }
 
@@ -586,17 +861,21 @@ async function callStateMutation(args) {
       arguments: args,
     });
     if (res?.structuredContent) {
-      if (res.structuredContent.workspaceError) {
+      if (res.structuredContent.workspaceErrorPath) {
+        showToast(t('wsNotFound', res.structuredContent.workspaceErrorPath));
+      } else if (res.structuredContent.workspaceError) {
         showToast(res.structuredContent.workspaceError);
       }
       state.payload = res.structuredContent;
       state.detailCache.clear();
+      state.subfileCache.clear();
       if (state.payload?.state?.uiLang) {
         state.lang = state.payload.state.uiLang;
       }
       if (state.selectedId && !(state.payload.items || []).some((x) => x.id === state.selectedId)) {
         state.selectedId = null;
         state.chatBanner = null;
+        state.activeSubfile = null;
       }
       render();
       if (state.selectedId) {
@@ -618,6 +897,8 @@ async function refreshInventory(workspaceOverride) {
     if (res?.structuredContent) {
       state.payload = res.structuredContent;
       state.detailCache.clear();
+      state.subfileCache.clear();
+      state.activeSubfile = null;
       if (!state.selectedId || !(state.payload.items || []).some((x) => x.id === state.selectedId)) {
         const filtered = getFilteredItems();
         state.selectedId = filtered[0]?.id || null;
@@ -638,6 +919,8 @@ function renderCardHtml(item) {
   const isInactive = item.status !== 'active';
   const cmdClass = isInactive ? 'is-disabled' : !item.slashVisible ? 'is-auto' : '';
   const cmdLabel = item.slashVisible ? item.command : `${item.name} (${t('autoOnlyBadge')})`;
+  const catLabel = getCategoryLabel(item);
+  const scopeText = formatScopeLabel(item.scopeKind, item.scopeDetail, item.scopeLabel);
 
   let statusBadge = '';
   if (item.status === 'disabled_plugin') {
@@ -655,20 +938,20 @@ function renderCardHtml(item) {
       <div class="sh-card-top">
         <div class="sh-card-left">
           <span class="sh-cmd ${cmdClass}">${escapeHtml(cmdLabel)}</span>
-          <span class="sh-badge sh-badge-blue">${escapeHtml(item.category)}</span>
+          <button type="button" class="sh-badge sh-badge-blue sh-badge-clickable" data-cat-filter="${escapeHtml(item.categoryKey || '')}" title="${escapeHtml(t('filterCatTitle'))}">${escapeHtml(catLabel)}</button>
           ${statusBadge}
         </div>
         <div class="sh-card-actions">
           <button class="sh-star-btn ${item.isFavorite ? 'is-fav' : ''}" data-star-id="${escapeHtml(item.id)}" title="${escapeHtml(item.isFavorite ? t('unstar') : t('star'))}">
             ${item.isFavorite ? '★' : '☆'}
           </button>
-          <button class="sh-btn sh-btn-sm" data-copy-cmd="${escapeHtml(item.command)}">${escapeHtml(t('copyShort'))}</button>
+          <button class="sh-btn sh-btn-sm" data-copy-skill-id="${escapeHtml(item.id)}">${escapeHtml(t('copyShort'))}</button>
         </div>
       </div>
       <div class="sh-card-zh">${escapeHtml(item.zhSummary)}</div>
       <div class="sh-card-desc">${escapeHtml(item.description || '—')}</div>
       <div class="sh-card-foot">
-        <span>${escapeHtml(item.scopeLabel)}</span>
+        <span>${escapeHtml(scopeText)}</span>
         <span>~${formatTokens(item.indexTokens)} / ${formatTokens(item.totalTokens)} tok</span>
       </div>
     </div>
@@ -680,14 +963,14 @@ function renderListHtml(filtered) {
     return `<div class="sh-empty">${escapeHtml(t('empty'))}</div>`;
   }
 
-  if (state.viewMode === 'flat') {
+  if (state.viewMode === 'flat' || state.sortBy !== 'default') {
     return filtered.map(renderCardHtml).join('');
   }
 
   const groups = new Map();
   for (const item of filtered) {
     if (!groups.has(item.groupId)) {
-      groups.set(item.groupId, { id: item.groupId, label: item.groupLabel, items: [] });
+      groups.set(item.groupId, { id: item.groupId, label: formatGroupLabel(item.groupId, item), items: [] });
     }
     groups.get(item.groupId).items.push(item);
   }
@@ -766,17 +1049,27 @@ function renderDetailHtml() {
       </div>
     `;
   } else if (item.status === 'overridden' && item.overriddenBy) {
+    const obScope = formatScopeLabel(
+      item.overriddenBy.scopeKind,
+      item.overriddenBy.scopeDetail,
+      item.overriddenBy.scopeLabel
+    );
     statusBanner = `
       <div class="sh-banner sh-banner-warn">
         <strong>ℹ️ ${escapeHtml(t('overriddenBadge'))}：</strong>
-        ${t('overriddenBanner', escapeHtml(item.overriddenBy.scopeLabel), escapeHtml(item.overriddenBy.path))}
+        ${t('overriddenBanner', escapeHtml(obScope), escapeHtml(item.overriddenBy.path))}
       </div>
     `;
   } else if (item.sharedSlashWithSkill) {
+    const sharedScope = formatScopeLabel(
+      item.sharedSlashWithScopeKind,
+      item.sharedSlashWithScopeDetail,
+      item.sharedSlashWithSkill
+    );
     statusBanner = `
       <div class="sh-banner">
         <strong>ℹ️ ${escapeHtml(t('sharedSlashTitle'))}：</strong>
-        ${t('sharedSlashBanner', escapeHtml(item.sharedSlashWithSkill), escapeHtml(`/${item.name}`))}
+        ${t('sharedSlashBanner', escapeHtml(sharedScope), escapeHtml(`/${item.name}`))}
       </div>
     `;
   }
@@ -827,12 +1120,62 @@ function renderDetailHtml() {
     `;
   }
 
+  const activeSub = state.activeSubfile && state.activeSubfile.skillId === item.id ? state.activeSubfile : null;
+  let subfilePreviewHtml = '';
+  if (activeSub) {
+    let previewBody = '';
+    let metaLine = '';
+    if (activeSub.loading) {
+      previewBody = `<div class="sh-empty" style="padding:18px;">${escapeHtml(t('subfileLoading'))}</div>`;
+    } else if (activeSub.error) {
+      previewBody = `<div class="sh-empty" style="padding:18px;">${escapeHtml(activeSub.error)}</div>`;
+    } else if (activeSub.data) {
+      const d = activeSub.data;
+      metaLine = d.isBinary
+        ? formatBytes(d.bytes)
+        : t('subfileLines', d.lines, formatBytes(d.bytes));
+      if (d.isBinary) {
+        previewBody = `<div class="sh-empty" style="padding:18px;">${escapeHtml(t('subfileBinary'))}</div>`;
+      } else {
+        const truncNote = d.truncated
+          ? `<div class="sh-banner sh-banner-warn" style="margin-bottom:8px;">${escapeHtml(t('subfileTruncated'))}</div>`
+          : '';
+        previewBody =
+          d.ext === 'md' || d.ext === 'markdown'
+            ? `${truncNote}<div class="sh-md" style="border-top:none;padding-top:0;">${renderSafeMarkdown(d.content)}</div>`
+            : `${truncNote}<pre><code>${escapeHtml(d.content)}</code></pre>`;
+      }
+    }
+    subfilePreviewHtml = `
+      <div class="sh-subfile-preview" id="sh-subfile-preview">
+        <div class="sh-subfile-preview-head">
+          <div>
+            <span class="sh-subfile-preview-title">📄 ${escapeHtml(activeSub.relPath)}</span>
+            ${metaLine ? `<span class="sh-subfile-preview-meta"> · ${escapeHtml(metaLine)}</span>` : ''}
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            ${activeSub.data && !activeSub.data.isBinary ? `<button type="button" id="sh-subfile-copy" class="sh-btn sh-btn-sm">📋 ${escapeHtml(t('subfileCopy'))}</button>` : ''}
+            ${activeSub.data?.fileUri && canAuxFile ? `<button type="button" id="sh-subfile-open" class="sh-btn sh-btn-sm">↗ ${escapeHtml(t('subfileOpen'))}</button>` : ''}
+            <button type="button" id="sh-subfile-close" class="sh-banner-dismiss" title="${escapeHtml(t('dismiss'))}">✕</button>
+          </div>
+        </div>
+        <div class="sh-subfile-preview-body">${previewBody}</div>
+      </div>
+    `;
+  }
+
   const subfilesHtml = detail?.subfiles?.length
     ? `
       <div class="sh-box-label">${escapeHtml(t('subfilesLabel'))} (${detail.subfiles.length})</div>
       <div class="sh-subfiles">
-        ${detail.subfiles.map((f) => `<span class="sh-subfile-chip">${escapeHtml(f)}</span>`).join('')}
+        ${detail.subfiles
+          .map((f) => {
+            const isActive = activeSub?.relPath === f;
+            return `<button type="button" class="sh-subfile-chip ${isActive ? 'is-active' : ''}" data-subfile-path="${escapeHtml(f)}">${escapeHtml(f)}</button>`;
+          })
+          .join('')}
       </div>
+      ${subfilePreviewHtml}
     `
     : '';
 
@@ -846,14 +1189,17 @@ function renderDetailHtml() {
       : `<button class="sh-btn" id="sh-detail-copy-path">📋 ${escapeHtml(t('copySourcePath'))}</button>`
     : '';
 
+  const catLabel = getCategoryLabel(item);
+  const scopeText = formatScopeLabel(item.scopeKind, item.scopeDetail, item.scopeLabel);
+
   return `
     <button id="sh-back-btn" class="sh-btn sh-detail-back">${escapeHtml(t('backToList'))}</button>
     <div class="sh-detail-header">
       <div>
         <h2 class="sh-detail-title">${escapeHtml(item.slashVisible ? item.command : item.name)}</h2>
         <div class="sh-detail-badges">
-          <span class="sh-badge sh-badge-blue">${escapeHtml(item.category)}</span>
-          <span class="sh-badge">${escapeHtml(item.scopeLabel)}</span>
+          <button type="button" class="sh-badge sh-badge-blue sh-badge-clickable" data-cat-filter="${escapeHtml(item.categoryKey || '')}" title="${escapeHtml(t('filterCatTitle'))}">${escapeHtml(catLabel)}</button>
+          <span class="sh-badge">${escapeHtml(scopeText)}</span>
           ${item.slashVisible ? `<span class="sh-badge sh-badge-green">${escapeHtml(t('slashBadge'))}</span>` : ''}
           ${item.autoModelVisible ? `<span class="sh-badge sh-badge-purple">${escapeHtml(t('autoModelBadge'))}</span>` : ''}
           ${item.hasCustomNote ? `<span class="sh-badge sh-badge-amber">${escapeHtml(t('customNoteBadge'))}</span>` : ''}
@@ -924,17 +1270,91 @@ function renderDetailOnly() {
   }
 }
 
+function renderPluginPanelHtml() {
+  if (!state.showPluginsPanel) return '';
+  const plugins = [...(state.payload?.plugins || [])].sort((a, b) => {
+    if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+    if ((b.indexTokens || 0) !== (a.indexTokens || 0)) return (b.indexTokens || 0) - (a.indexTokens || 0);
+    return (a.displayName || a.name).localeCompare(b.displayName || b.name);
+  });
+  return `
+    <section class="sh-plugin-panel" id="sh-plugin-panel">
+      <div class="sh-plugin-panel-head">
+        <span>🧩 ${escapeHtml(t('pluginsPanelTitle'))}</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          ${state.pluginFilter ? `<button type="button" id="sh-plugin-clear-btn" class="sh-btn sh-btn-sm">${escapeHtml(t('pluginsClearFilter'))}</button>` : ''}
+          <button type="button" id="sh-plugin-close-btn" class="sh-banner-dismiss" title="${escapeHtml(t('dismiss'))}">✕</button>
+        </div>
+      </div>
+      <div class="sh-plugin-grid">
+        ${plugins
+          .map(
+            (p) => `
+          <button type="button" class="sh-plugin-card ${p.enabled ? '' : 'is-disabled'} ${state.pluginFilter === p.dir ? 'is-selected' : ''}" data-plugin-dir="${escapeHtml(p.dir)}">
+            <div class="sh-plugin-card-top">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.displayName || p.name)}</span>
+              <span class="sh-badge ${p.enabled ? 'sh-badge-green' : 'sh-badge-amber'}">${escapeHtml(p.enabled ? t('pluginOn') : t('pluginOff'))}</span>
+            </div>
+            <div class="sh-plugin-card-meta">
+              <span>${escapeHtml(t('pluginSkillCount', p.activeSkillCount ?? 0, p.skillCount ?? 0))}</span>
+              <span>~${formatTokens(p.indexTokens || 0)} tok</span>
+            </div>
+          </button>
+        `
+          )
+          .join('')}
+      </div>
+    </section>
+  `;
+}
+
 function render() {
   const root = document.getElementById('app');
   if (!root || !state.payload) return;
 
+  const prevListScroll = document.getElementById('sh-list-pane')?.scrollTop || 0;
+  const prevDetailScroll = document.getElementById('sh-detail-pane')?.scrollTop || 0;
+
   root.className = `sh-root ${state.mobileDetailOpen ? 'has-mobile-detail' : ''}`;
 
-  const { stats, workspaces = [], selectedWorkspace = '' } = state.payload;
+  const { stats, workspaces = [], selectedWorkspace = '', plugins = [] } = state.payload;
   const filtered = getFilteredItems();
   const counts = computeFilterCounts();
   const selectedWsMeta = workspaces.find((w) => w.path === selectedWorkspace);
   const canRemoveWs = Boolean(selectedWsMeta && selectedWsMeta.source === 'saved');
+
+  const isLive = Boolean(state.payload.lsConnected || state.payload.bridgeConnected);
+  const connLabel =
+    state.payload.lsConnected && state.payload.bridgeConnected
+      ? t('connLiveBridge')
+      : state.payload.lsConnected
+        ? t('connLiveLs')
+        : t('connOffline');
+  const connTip =
+    state.payload.lsConnected && state.payload.bridgeConnected
+      ? t('connLiveBridgeTip')
+      : state.payload.lsConnected
+        ? t('connLiveLsTip')
+        : t('connOfflineTip');
+
+  const activePluginObj = state.pluginFilter ? plugins.find((p) => p.dir === state.pluginFilter) : null;
+  const activeChipsHtml =
+    state.categoryFilter || state.pluginFilter
+      ? `
+      <div class="sh-active-filters">
+        ${
+          state.categoryFilter
+            ? `<span class="sh-active-chip">${escapeHtml(t('activeCatChip', getCategoryLabel(state.categoryFilter)))}<button type="button" id="sh-clear-cat-chip" title="${escapeHtml(t('dismiss'))}">✕</button></span>`
+            : ''
+        }
+        ${
+          state.pluginFilter
+            ? `<span class="sh-active-chip">${escapeHtml(t('activePluginChip', activePluginObj?.displayName || state.pluginFilter))}<button type="button" id="sh-clear-plugin-chip" title="${escapeHtml(t('dismiss'))}">✕</button></span>`
+            : ''
+        }
+      </div>
+    `
+      : '';
 
   const filterDefs = [
     ['all', t('filterAll'), counts.all],
@@ -955,7 +1375,16 @@ function render() {
         <div class="sh-brand-icon">/</div>
         <div>
           <h1 class="sh-brand-title">${escapeHtml(t('title'))}</h1>
-          <div class="sh-brand-sub">${escapeHtml(t('subtitle'))} · ${escapeHtml(t('pluginsEnabled', stats.pluginsEnabled, stats.pluginsTotal))}</div>
+          <div class="sh-brand-sub">
+            <span>${escapeHtml(t('subtitle'))}</span>
+            <button type="button" id="sh-plugins-toggle" class="sh-plugin-trigger ${state.showPluginsPanel || state.pluginFilter ? 'is-active' : ''}">
+              🧩 ${escapeHtml(t('pluginsEnabled', stats.pluginsEnabled, stats.pluginsTotal))}
+            </button>
+            <span class="sh-conn-pill ${isLive ? 'is-live' : ''}" title="${escapeHtml(connTip)}">
+              <span class="sh-conn-dot"></span>
+              <span>${escapeHtml(connLabel)}</span>
+            </span>
+          </div>
         </div>
       </div>
       <div class="sh-header-controls">
@@ -974,6 +1403,8 @@ function render() {
         <button id="sh-lang-btn" class="sh-btn">${state.lang === 'zh' ? 'EN' : '中文'}</button>
       </div>
     </header>
+
+    ${renderPluginPanelHtml()}
 
     ${
       state.showWsAdder
@@ -1017,7 +1448,13 @@ function render() {
           <input id="sh-search-input" class="sh-input" type="text" value="${escapeHtml(state.query)}" placeholder="${escapeHtml(t('searchPlaceholder'))}" />
           <button id="sh-search-clear" class="sh-search-clear" title="${escapeHtml(t('clearSearch'))}" style="display:${state.query ? 'inline-flex' : 'none'}">✕</button>
         </div>
-        <button id="sh-viewmode-btn" class="sh-btn">${state.viewMode === 'grouped' ? '📂 ' + escapeHtml(t('groupMode')) : '📄 ' + escapeHtml(t('flatMode'))}</button>
+        <select id="sh-sort-select" class="sh-select" style="max-width:140px;">
+          <option value="default" ${state.sortBy === 'default' ? 'selected' : ''}>${escapeHtml(t('sortDefault'))}</option>
+          <option value="index_desc" ${state.sortBy === 'index_desc' ? 'selected' : ''}>${escapeHtml(t('sortIndexDesc'))}</option>
+          <option value="total_desc" ${state.sortBy === 'total_desc' ? 'selected' : ''}>${escapeHtml(t('sortTotalDesc'))}</option>
+          <option value="name_asc" ${state.sortBy === 'name_asc' ? 'selected' : ''}>${escapeHtml(t('sortNameAsc'))}</option>
+        </select>
+        <button id="sh-viewmode-btn" class="sh-btn" ${state.sortBy !== 'default' ? 'disabled' : ''}>${state.viewMode === 'grouped' && state.sortBy === 'default' ? '📂 ' + escapeHtml(t('groupMode')) : '📄 ' + escapeHtml(t('flatMode'))}</button>
       </div>
       <div class="sh-pills">
         ${filterDefs
@@ -1031,6 +1468,7 @@ function render() {
           )
           .join('')}
       </div>
+      ${activeChipsHtml}
     </section>
 
     <main class="sh-main">
@@ -1042,6 +1480,11 @@ function render() {
       </div>
     </main>
   `;
+
+  const nextListPane = document.getElementById('sh-list-pane');
+  if (nextListPane) nextListPane.scrollTop = prevListScroll;
+  const nextDetailPane = document.getElementById('sh-detail-pane');
+  if (nextDetailPane) nextDetailPane.scrollTop = prevDetailScroll;
 
   bindGlobalEvents();
   bindListEvents();
@@ -1102,6 +1545,45 @@ function bindGlobalEvents() {
     void callStateMutation({ uiLang: nextLang });
   });
 
+  document.getElementById('sh-plugins-toggle')?.addEventListener('click', () => {
+    state.showPluginsPanel = !state.showPluginsPanel;
+    render();
+  });
+
+  document.getElementById('sh-plugin-close-btn')?.addEventListener('click', () => {
+    state.showPluginsPanel = false;
+    render();
+  });
+
+  document.getElementById('sh-plugin-clear-btn')?.addEventListener('click', () => {
+    state.pluginFilter = '';
+    render();
+  });
+
+  document.querySelectorAll('[data-plugin-dir]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dir = btn.dataset.pluginDir || '';
+      state.pluginFilter = state.pluginFilter === dir ? '' : dir;
+      if (state.pluginFilter) state.filter = 'all';
+      render();
+    });
+  });
+
+  document.getElementById('sh-clear-cat-chip')?.addEventListener('click', () => {
+    state.categoryFilter = '';
+    render();
+  });
+
+  document.getElementById('sh-clear-plugin-chip')?.addEventListener('click', () => {
+    state.pluginFilter = '';
+    render();
+  });
+
+  document.getElementById('sh-sort-select')?.addEventListener('change', (e) => {
+    state.sortBy = e.target.value || 'default';
+    render();
+  });
+
   document.getElementById('sh-viewmode-btn')?.addEventListener('click', () => {
     state.viewMode = state.viewMode === 'grouped' ? 'flat' : 'grouped';
     render();
@@ -1140,34 +1622,47 @@ function bindGlobalEvents() {
 }
 
 function bindListEvents() {
-  document.querySelectorAll('[data-group-toggle]').forEach((hdr) => {
+  const listPane = document.getElementById('sh-list-pane');
+  if (!listPane) return;
+
+  listPane.querySelectorAll('[data-group-toggle]').forEach((hdr) => {
     hdr.addEventListener('click', () => {
       const gid = hdr.dataset.groupToggle;
       if (state.collapsedGroups.has(gid)) state.collapsedGroups.delete(gid);
       else state.collapsedGroups.add(gid);
-      const listPane = document.getElementById('sh-list-pane');
-      if (listPane) {
-        listPane.innerHTML = renderListHtml(getFilteredItems());
-        bindListEvents();
-      }
+      listPane.innerHTML = renderListHtml(getFilteredItems());
+      bindListEvents();
     });
   });
 
-  document.querySelectorAll('[data-star-id]').forEach((btn) => {
+  listPane.querySelectorAll('[data-star-id]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       void callStateMutation({ toggleFavoriteId: btn.dataset.starId });
     });
   });
 
-  document.querySelectorAll('[data-copy-cmd]').forEach((btn) => {
+  listPane.querySelectorAll('[data-cat-filter]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      void copyText(btn.dataset.copyCmd, btn.dataset.copyCmd);
+      const key = btn.dataset.catFilter || '';
+      if (!key) return;
+      state.categoryFilter = state.categoryFilter === key ? '' : key;
+      render();
     });
   });
 
-  document.querySelectorAll('[data-skill-id]').forEach((card) => {
+  listPane.querySelectorAll('[data-copy-skill-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = (state.payload?.items || []).find((x) => x.id === btn.dataset.copySkillId);
+      if (!target) return;
+      const copyVal = target.slashVisible ? target.command : buildSkillPrompt(target, '');
+      void copyText(copyVal, copyVal);
+    });
+  });
+
+  listPane.querySelectorAll('[data-skill-id]').forEach((card) => {
     card.addEventListener('click', () => {
       const isNarrow = window.innerWidth < 760;
       void selectSkill(card.dataset.skillId, isNarrow);
@@ -1438,6 +1933,63 @@ function bindDetailEvents() {
     void callStateMutation({ noteKey: item.name, noteValue: '' });
   });
 
+  document.querySelectorAll('#sh-detail-pane [data-cat-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.catFilter || '';
+      if (!key) return;
+      state.categoryFilter = state.categoryFilter === key ? '' : key;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-subfile-path]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rel = btn.dataset.subfilePath;
+      if (rel) void openSubfilePreview(item.id, rel);
+    });
+  });
+
+  document.getElementById('sh-subfile-close')?.addEventListener('click', () => {
+    state.activeSubfile = null;
+    renderDetailOnly();
+  });
+
+  document.getElementById('sh-subfile-copy')?.addEventListener('click', () => {
+    const content = state.activeSubfile?.data?.content;
+    if (typeof content === 'string') {
+      void copyText(content, state.activeSubfile.relPath);
+    }
+  });
+
+  document.getElementById('sh-subfile-open')?.addEventListener('click', async () => {
+    const uri = state.activeSubfile?.data?.fileUri;
+    const fullPath = state.activeSubfile?.data?.fullPath;
+    if (!uri) return;
+    try {
+      const res = await app.request(
+        {
+          method: 'com.google.antigravity/toggle-aux-pane',
+          params: { tabType: 'fileView', uri },
+        },
+        ToggleAuxPaneResultSchema
+      );
+      if (res?.isError) {
+        state.chatBanner = { type: 'fallback_path', promptText: fullPath || uri };
+        renderDetailOnly();
+      }
+    } catch {
+      state.chatBanner = { type: 'fallback_path', promptText: fullPath || uri };
+      renderDetailOnly();
+    }
+  });
+
+  document.querySelectorAll('#sh-detail-pane [data-copy-code]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const codeEl = btn.closest('.sh-pre-wrap')?.querySelector('pre code');
+      if (codeEl) void copyText(codeEl.textContent || '', t('copyCode'));
+    });
+  });
+
   document.querySelectorAll('.sh-md a[href]').forEach((a) => {
     a.addEventListener('click', async (e) => {
       const href = a.getAttribute('href');
@@ -1453,9 +2005,60 @@ function bindDetailEvents() {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+  const activeTag = document.activeElement?.tagName;
+  const inInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+
+  if (e.key === '/' && !inInput) {
     e.preventDefault();
     document.getElementById('sh-search-input')?.focus();
+    return;
+  }
+
+  if (e.key === 'Escape') {
+    if (document.activeElement?.id === 'sh-search-input' && state.query) {
+      state.query = '';
+      render();
+      return;
+    }
+    if (state.showPluginsPanel) {
+      state.showPluginsPanel = false;
+      render();
+      return;
+    }
+    if (state.activeSubfile) {
+      state.activeSubfile = null;
+      renderDetailOnly();
+      return;
+    }
+    if (state.showChatComposer || state.showNoteEditor) {
+      state.showChatComposer = null;
+      state.showNoteEditor = false;
+      renderDetailOnly();
+      return;
+    }
+  }
+
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !inInput && state.payload) {
+    const visible = getOrderedVisibleItems();
+    if (!visible.length) return;
+    e.preventDefault();
+    const idx = visible.findIndex((x) => x.id === state.selectedId);
+    const nextIdx =
+      idx < 0
+        ? 0
+        : e.key === 'ArrowDown'
+          ? Math.min(visible.length - 1, idx + 1)
+          : Math.max(0, idx - 1);
+    const nextItem = visible[nextIdx];
+    if (nextItem && nextItem.id !== state.selectedId) {
+      void selectSkill(nextItem.id, false);
+      const listPane = document.getElementById('sh-list-pane');
+      listPane?.querySelectorAll('.sh-card[data-skill-id]').forEach((el) => {
+        if (el.dataset.skillId === nextItem.id) {
+          el.scrollIntoView({ block: 'nearest' });
+        }
+      });
+    }
   }
 });
 
